@@ -18,6 +18,10 @@
 // >>> TROQUE ESTA SENHA antes de publicar. Ela não vai para o GitHub. <<<
 const SENHA = 'troque-esta-senha';
 
+// Se o script foi criado fora da planilha, coloque aqui o ID dela
+// (o trecho entre /d/ e /edit no endereço da planilha).
+const PLANILHA_ID = '';
+
 const ABA = 'Jogos';
 const COL = { nome: 1, data: 2, conta: 3, acertado: 4, primeiraPessoa: 5, preco: 12, dividido: 13, obs: 14, pagaram: 15 };
 const NUM_COLS = 15; // A..O
@@ -79,8 +83,14 @@ function conferirSenha_(senha) {
 }
 
 // ---------- leitura ----------
+function planilha_() {
+  const p = SpreadsheetApp.getActive() || (PLANILHA_ID && SpreadsheetApp.openById(PLANILHA_ID));
+  if (!p) throw new Error('Planilha não encontrada: preencha PLANILHA_ID no Apps Script.');
+  return p;
+}
+
 function aba_() {
-  const aba = SpreadsheetApp.getActive().getSheetByName(ABA);
+  const aba = planilha_().getSheetByName(ABA);
   if (!aba) throw new Error('Aba "' + ABA + '" não encontrada');
   return aba;
 }
@@ -93,7 +103,7 @@ function listar_() {
   const aba = aba_();
   const pessoas = pessoas_(aba);
   const ultima = aba.getLastRow();
-  const tz = SpreadsheetApp.getActive().getSpreadsheetTimeZone();
+  const tz = planilha_().getSpreadsheetTimeZone();
   const jogos = [];
   if (ultima >= 2) {
     const valores = aba.getRange(2, 1, ultima - 1, NUM_COLS).getValues();
