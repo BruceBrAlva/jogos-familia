@@ -103,7 +103,6 @@ function listar_() {
   const aba = aba_();
   const pessoas = pessoas_(aba);
   const ultima = aba.getLastRow();
-  const tz = planilha_().getSpreadsheetTimeZone();
   const jogos = [];
   if (ultima >= 2) {
     const valores = aba.getRange(2, 1, ultima - 1, NUM_COLS).getValues();
@@ -115,7 +114,7 @@ function listar_() {
       jogos.push({
         linha: i + 2,
         nome,
-        data: Object.prototype.toString.call(d) === '[object Date]' ? Utilities.formatDate(d, tz, 'yyyy-MM-dd') : null,
+        data: Object.prototype.toString.call(d) === '[object Date]' ? dataISO_(d) : null,
         conta: String(v[COL.conta - 1]).trim(),
         acertado: String(v[COL.acertado - 1]).trim().toLowerCase() === 'sim',
         participantes,
@@ -127,6 +126,10 @@ function listar_() {
   }
   return { pessoas, jogos, lidoEm: new Date().toISOString() };
 }
+
+// A data vem como meia-noite no fuso da planilha; arredondar para a meia-noite
+// mais próxima em UTC dá o dia certo em qualquer fuso (até ±12h).
+const dataISO_ = d => new Date(Math.round(d.getTime() / 864e5) * 864e5).toISOString().slice(0, 10);
 
 const lista_ = s => String(s || '').split(',').map(x => x.trim()).filter(Boolean);
 
@@ -158,7 +161,7 @@ function validar_(jogo, pessoas) {
   const pagaram = (jogo.pagaram || []).map(p => String(p).trim()).filter(p => participantes.indexOf(p) >= 0 && p !== conta);
   return {
     nome,
-    data: new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])),
+    data: m[1] + '-' + m[2] + '-' + m[3], // a planilha converte para data no fuso dela
     conta, preco, participantes, pagaram,
     obs: String(jogo.obs || '').trim().slice(0, 200),
   };
