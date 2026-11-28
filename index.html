@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Jogos da Família</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎮</text></svg>">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="topo">
+    <div class="topo-in">
+      <div class="marca">
+        <span class="logo" aria-hidden="true">🎮</span>
+        <div>
+          <h1>Jogos da Família</h1>
+          <p class="sub" id="sub"></p>
+        </div>
+      </div>
+      <label class="eu">
+        <span>Eu sou</span>
+        <select id="eu"><option value="">Todo mundo</option></select>
+      </label>
+    </div>
+    <nav class="abas" role="tablist">
+      <button role="tab" data-aba="resumo" aria-selected="true">Resumo</button>
+      <button role="tab" data-aba="acertos">Acertos</button>
+      <button role="tab" data-aba="jogos">Jogos</button>
+      <button role="tab" data-aba="correcoes">Correções</button>
+    </nav>
+  </header>
+
+  <main>
+    <!-- RESUMO -->
+    <section id="resumo" class="aba ativa">
+      <div class="kpis" id="kpis"></div>
+
+      <div class="card">
+        <div class="card-topo">
+          <h2>Por pessoa</h2>
+          <p class="dica">"Sua parte" é a soma das cotas de cada jogo. "Saldo" considera só jogos ainda não acertados.</p>
+        </div>
+        <div class="tabela-wrap">
+          <table class="tabela" id="tab-pessoas">
+            <thead><tr>
+              <th>Pessoa</th><th class="num">Jogos</th><th class="num">Divididos</th>
+              <th class="num">Sua parte</th><th class="num">Pagou na conta</th><th class="num">Saldo em aberto</th>
+            </tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-topo">
+          <h2>Gasto por mês</h2>
+          <p class="dica" id="dica-meses"></p>
+        </div>
+        <div class="grafico" id="grafico"></div>
+      </div>
+    </section>
+
+    <!-- ACERTOS -->
+    <section id="acertos" class="aba">
+      <div class="card">
+        <div class="card-topo">
+          <h2>Quem paga quem</h2>
+          <div class="seg" role="radiogroup" aria-label="Modo">
+            <button data-modo="direto" aria-pressed="true">Por jogo</button>
+            <button data-modo="simples" aria-pressed="false">Menos transferências</button>
+          </div>
+        </div>
+        <p class="dica" id="dica-modo"></p>
+        <div id="lista-acertos" class="acertos"></div>
+      </div>
+
+    </section>
+
+    <!-- JOGOS -->
+    <section id="jogos" class="aba">
+      <div class="card">
+        <div class="filtros">
+          <input id="busca" type="search" placeholder="Buscar jogo…" aria-label="Buscar jogo">
+          <select id="f-pessoa" aria-label="Participante"><option value="">Qualquer participante</option></select>
+          <select id="f-conta" aria-label="Conta"><option value="">Qualquer conta</option></select>
+          <select id="f-status" aria-label="Situação">
+            <option value="">Qualquer situação</option>
+            <option value="aberto">Em aberto</option>
+            <option value="acertado">Acertado</option>
+          </select>
+          <select id="f-tipo" aria-label="Tipo">
+            <option value="">Sozinho ou dividido</option>
+            <option value="dividido">Só divididos</option>
+            <option value="sozinho">Só sozinho</option>
+          </select>
+        </div>
+        <div class="tabela-wrap">
+          <table class="tabela" id="tab-jogos">
+            <thead><tr>
+              <th data-ord="nome">Jogo</th>
+              <th data-ord="data">Data</th>
+              <th data-ord="conta">Conta</th>
+              <th>Participantes</th>
+              <th data-ord="preco" class="num">Preço</th>
+              <th data-ord="cota" class="num">Por pessoa</th>
+              <th data-ord="acertado">Situação</th>
+            </tr></thead>
+            <tbody></tbody>
+            <tfoot><tr><td colspan="7" id="rodape-jogos"></td></tr></tfoot>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- CORREÇÕES -->
+    <section id="correcoes" class="aba">
+      <div class="card">
+        <div class="card-topo">
+          <h2>O que foi corrigido</h2>
+          <p class="dica">O que estava errado na planilha "Familia." e foi corrigido.</p>
+        </div>
+        <div id="lista-correcoes"></div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="rodape">
+    Dados da planilha "Familia." · atualizado em <span id="gerado"></span> ·
+    para atualizar, rode <code>node scripts/importar.js</code>
+  </footer>
+
+
+  <script src="data/dados.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
