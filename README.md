@@ -40,7 +40,7 @@ As abas **Acertos** e **Saldos** da planilha calculam o mesmo que o site.
 
 O site fica no GitHub Pages, que não grava nada. Quem grava na planilha é um pequeno **Apps Script** dentro dela.
 
-1. Abra a planilha **Familia.** → menu **Extensões → Apps Script**.
+1. Abra a planilha **Familia.** → menu **Extensões → Apps Script**. (Se o script for criado solto, fora da planilha, preencha `PLANILHA_ID` com o ID da planilha.)
 2. Apague o que estiver no arquivo `Código.gs` e cole o conteúdo de
    [`apps-script/Codigo.gs`](https://raw.githubusercontent.com/BruceBrAlva/jogos-familia/main/apps-script/Codigo.gs).
 3. Na linha `const SENHA = 'troque-esta-senha';`, troque pela senha que a família vai usar. Salve (Ctrl+S).
