@@ -154,3 +154,108 @@ select:focus, input:focus, button:focus-visible { outline: 2px solid var(--acent
   .card { padding: 14px; }
   .tabela th, .tabela td { padding: 8px 6px; }
 }
+
+/* ---------- edição ---------- */
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+.topo-acoes { display: flex; align-items: center; gap: 10px; }
+.status { font-size: .75rem; margin-left: 6px; color: var(--fraco); white-space: nowrap; }
+.status::before { content: "●"; margin-right: 4px; color: var(--fraco); }
+.status.vivo::before { color: var(--verde); }
+.status.salvando::before { color: var(--amarelo); animation: pisca 1s infinite; }
+@keyframes pisca { 50% { opacity: .3; } }
+
+.btn {
+  background: var(--bg); border: 1px solid var(--linha); border-radius: 8px; padding: 7px 14px;
+  min-height: 36px; cursor: pointer; font-weight: 500; white-space: nowrap;
+}
+.btn:hover { border-color: var(--acento); }
+.btn:disabled { opacity: .6; cursor: wait; }
+.btn-primario { background: var(--acento); border-color: var(--acento); color: #fff; }
+.btn-primario:hover { background: var(--acento2); }
+.btn-perigo { color: var(--vermelho); }
+.btn-perigo:hover { border-color: var(--vermelho); }
+.btn-ok { color: var(--verde); padding: 4px 12px; min-height: 30px; }
+.btn-ok:hover { border-color: var(--verde); }
+.btn-icone { background: none; border: 1px solid transparent; border-radius: 6px; cursor: pointer; color: var(--fraco); font-size: 1rem; width: 32px; height: 32px; }
+.btn-icone:hover { color: var(--texto); border-color: var(--linha); }
+.btn-x { background: none; border: 0; font-size: 1.5rem; line-height: 1; cursor: pointer; color: var(--fraco); padding: 0 4px; }
+.col-acoes { width: 40px; text-align: right; }
+.filtros .btn-primario { margin-left: auto; }
+.legenda { margin: -4px 0 10px; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+
+/* chips de participante */
+.chip.pago { border-color: color-mix(in srgb, var(--verde) 50%, transparent); color: var(--verde); }
+.chip.deve { border-color: color-mix(in srgb, var(--amarelo) 60%, transparent); color: var(--amarelo); border-style: dashed; }
+button.chip { cursor: pointer; font: inherit; font-size: .75rem; }
+button.chip:hover { background: color-mix(in srgb, var(--acento) 14%, transparent); }
+button.tag { border: 0; cursor: pointer; font: inherit; font-size: .75rem; }
+button.tag:hover { filter: brightness(1.2); outline: 1px solid currentColor; }
+.obs { color: var(--fraco); font-size: .75rem; font-weight: 400; }
+
+/* diálogos */
+.dlg {
+  border: 1px solid var(--linha); border-radius: 14px; padding: 0; background: var(--card); color: var(--texto);
+  width: min(560px, calc(100vw - 24px)); max-height: calc(100vh - 24px);
+}
+.dlg-peq { width: min(380px, calc(100vw - 24px)); }
+.dlg::backdrop { background: rgb(0 0 0 / .55); }
+.dlg form { padding: 18px 20px; display: grid; gap: 12px; }
+.dlg-topo { display: flex; justify-content: space-between; align-items: center; }
+.dlg-acoes { display: flex; gap: 8px; align-items: center; margin-top: 4px; }
+.dlg-acoes .esp { flex: 1; }
+.campo { display: grid; gap: 4px; border: 0; padding: 0; margin: 0; min-width: 0; }
+.campo > span, .campo > legend { font-size: .8rem; color: var(--fraco); padding: 0; margin-bottom: 4px; }
+.campo em { font-style: normal; opacity: .7; }
+.campo input, .campo select { width: 100%; background: var(--bg); border: 1px solid var(--linha); border-radius: 8px; padding: 8px 10px; min-height: 38px; }
+.linha2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.opcoes { display: flex; flex-wrap: wrap; gap: 6px; }
+.opcao { position: relative; }
+.opcao input { position: absolute; opacity: 0; inset: 0; cursor: pointer; }
+.opcao span { display: inline-block; padding: 6px 12px; border: 1px solid var(--linha); border-radius: 999px; font-size: .85rem; user-select: none; }
+.opcao input:checked + span { background: var(--acento); border-color: var(--acento); color: #fff; }
+.opcao input:focus-visible + span { outline: 2px solid var(--acento); outline-offset: 1px; }
+.opcao input:disabled + span { opacity: .75; }
+#opt-pagaram .opcao input:checked + span { background: var(--verde); border-color: var(--verde); }
+.previa { margin: 0; color: var(--fraco); font-size: .85rem; min-height: 1.2em; }
+.erro { margin: 0; color: var(--vermelho); font-size: .85rem; min-height: 0; }
+.erro:empty { display: none; }
+
+.toast { display: flex; align-items: center; gap: 12px; }
+.toast.on { pointer-events: auto; }
+.toast-acao { background: none; border: 0; color: var(--acento); font-weight: 600; cursor: pointer; padding: 0; }
+@media (prefers-color-scheme: dark) { .toast-acao { color: var(--acento2); } }
+
+@media (max-width: 640px) {
+  .topo-acoes { width: 100%; justify-content: space-between; }
+  .linha2 { grid-template-columns: 1fr; }
+  .filtros .btn-primario { margin-left: 0; width: 100%; }
+}
+
+.tabela-wrap { position: relative; }
+
+/* celular: cada jogo vira um cartão */
+@media (max-width: 640px) {
+  #tab-jogos thead { display: none; }
+  #tab-jogos, #tab-jogos tbody, #tab-jogos tfoot { display: block; }
+  #tab-jogos tbody tr {
+    display: grid; grid-template-columns: 1fr auto auto; gap: 6px 10px; align-items: center;
+    grid-template-areas: "nome nome acoes" "info info sit" "part part part" "preco preco cota";
+    padding: 12px 4px; border-bottom: 1px solid var(--linha);
+  }
+  #tab-jogos tbody td { border: 0; padding: 0; }
+  #tab-jogos tbody td:nth-child(1) { grid-area: nome; font-size: 1rem; }
+  #tab-jogos tbody td:nth-child(2) { grid-area: info; color: var(--fraco); font-size: .85rem; }
+  #tab-jogos tbody td:nth-child(3) { display: none; }
+  #tab-jogos tbody td:nth-child(2)::after { content: " · conta de " attr(data-conta); }
+  #tab-jogos tbody td:nth-child(4) { grid-area: part; }
+  #tab-jogos tbody td:nth-child(5) { grid-area: preco; text-align: left; }
+  #tab-jogos tbody td:nth-child(6) { grid-area: cota; color: var(--fraco); }
+  #tab-jogos tbody td:nth-child(6)::after { content: " cada"; }
+  #tab-jogos tbody td:nth-child(7) { grid-area: sit; justify-self: end; }
+  #tab-jogos tbody td:nth-child(8) { grid-area: acoes; width: auto; }
+  #tab-jogos tbody tr.destaque { box-shadow: inset 3px 0 0 var(--acento); padding-left: 10px; }
+  #tab-jogos tbody tr.destaque td:first-child { box-shadow: none; }
+  #tab-jogos tbody td.vazio { grid-column: 1 / -1; }
+  #tab-jogos tfoot tr, #tab-jogos tfoot td { display: block; padding: 10px 0 0; }
+  .chip, button.chip { font-size: .8rem; padding: 3px 10px; }
+}

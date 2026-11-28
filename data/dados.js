@@ -37,7 +37,9 @@ window.DADOS = {
         "Mocorei",
         "Pedro"
       ],
-      "preco": 229.9
+      "preco": 229.9,
+      "obs": "",
+      "pagaram": []
     },
     {
       "linha": 3,
@@ -51,7 +53,9 @@ window.DADOS = {
         "Lukka",
         "Mocorei"
       ],
-      "preco": 143.99
+      "preco": 143.99,
+      "obs": "",
+      "pagaram": []
     },
     {
       "linha": 4,
@@ -62,7 +66,9 @@ window.DADOS = {
       "participantes": [
         "Mocorei"
       ],
-      "preco": 53.99
+      "preco": 53.99,
+      "obs": "",
+      "pagaram": []
     },
     {
       "linha": 5,
@@ -73,7 +79,9 @@ window.DADOS = {
       "participantes": [
         "Mocorei"
       ],
-      "preco": 10.49
+      "preco": 10.49,
+      "obs": "",
+      "pagaram": []
     },
     {
       "linha": 6,
@@ -84,7 +92,9 @@ window.DADOS = {
       "participantes": [
         "Mocorei"
       ],
-      "preco": 10.49
+      "preco": 10.49,
+      "obs": "",
+      "pagaram": []
     },
     {
       "linha": 7,
@@ -96,7 +106,9 @@ window.DADOS = {
         "João",
         "Lukka"
       ],
-      "preco": 40.5
+      "preco": 40.5,
+      "obs": "",
+      "pagaram": []
     },
     {
       "linha": 8,
@@ -108,7 +120,9 @@ window.DADOS = {
         "João",
         "Lukka"
       ],
-      "preco": 29.99
+      "preco": 29.99,
+      "obs": "",
+      "pagaram": []
     },
     {
       "linha": 9,
@@ -119,7 +133,9 @@ window.DADOS = {
       "participantes": [
         "Lukka"
       ],
-      "preco": 86.39
+      "preco": 86.39,
+      "obs": "",
+      "pagaram": []
     },
     {
       "linha": 10,
@@ -130,7 +146,9 @@ window.DADOS = {
       "participantes": [
         "João"
       ],
-      "preco": 59.99
+      "preco": 59.99,
+      "obs": "",
+      "pagaram": []
     },
     {
       "linha": 11,
@@ -141,7 +159,9 @@ window.DADOS = {
       "participantes": [
         "Lukka"
       ],
-      "preco": 29.36
+      "preco": 29.36,
+      "obs": "",
+      "pagaram": []
     },
     {
       "linha": 12,
@@ -155,7 +175,9 @@ window.DADOS = {
         "Mocorei",
         "Pedro"
       ],
-      "preco": 196.35
+      "preco": 196.35,
+      "obs": "",
+      "pagaram": []
     },
     {
       "linha": 13,
@@ -166,7 +188,9 @@ window.DADOS = {
       "participantes": [
         "LéoW"
       ],
-      "preco": 330
+      "preco": 330,
+      "obs": "",
+      "pagaram": []
     },
     {
       "linha": 14,
@@ -182,7 +206,9 @@ window.DADOS = {
         "Mocorei",
         "Pedro"
       ],
-      "preco": 280
+      "preco": 280,
+      "obs": "",
+      "pagaram": []
     },
     {
       "linha": 15,
@@ -193,7 +219,9 @@ window.DADOS = {
       "participantes": [
         "Mocorei"
       ],
-      "preco": 87.45
+      "preco": 87.45,
+      "obs": "",
+      "pagaram": []
     },
     {
       "linha": 16,
@@ -204,7 +232,9 @@ window.DADOS = {
       "participantes": [
         "Mocorei"
       ],
-      "preco": 125.84
+      "preco": 125.84,
+      "obs": "",
+      "pagaram": []
     },
     {
       "linha": 17,
@@ -215,7 +245,9 @@ window.DADOS = {
       "participantes": [
         "Mocorei"
       ],
-      "preco": 109.95
+      "preco": 109.95,
+      "obs": "",
+      "pagaram": []
     },
     {
       "linha": 18,
@@ -226,7 +258,9 @@ window.DADOS = {
       "participantes": [
         "Mocorei"
       ],
-      "preco": 110.75
+      "preco": 110.75,
+      "obs": "",
+      "pagaram": []
     },
     {
       "linha": 19,
@@ -238,7 +272,9 @@ window.DADOS = {
         "João",
         "Mocorei"
       ],
-      "preco": 110.75
+      "preco": 110.75,
+      "obs": "",
+      "pagaram": []
     },
     {
       "linha": 20,
@@ -249,7 +285,9 @@ window.DADOS = {
       "participantes": [
         "João"
       ],
-      "preco": 13.39
+      "preco": 13.39,
+      "obs": "",
+      "pagaram": []
     },
     {
       "linha": 21,
@@ -262,7 +300,9 @@ window.DADOS = {
         "Mocorei",
         "Pedro"
       ],
-      "preco": 245
+      "preco": 245,
+      "obs": "",
+      "pagaram": []
     },
     {
       "linha": 22,
@@ -275,7 +315,9 @@ window.DADOS = {
         "João",
         "Lukka"
       ],
-      "preco": 80
+      "preco": 80,
+      "obs": "",
+      "pagaram": []
     },
     {
       "linha": 23,
@@ -287,7 +329,9 @@ window.DADOS = {
         "João",
         "Lukka"
       ],
-      "preco": 72.08
+      "preco": 72.08,
+      "obs": "",
+      "pagaram": []
     },
     {
       "linha": 24,
@@ -298,7 +342,9 @@ window.DADOS = {
       "participantes": [
         "Lukka"
       ],
-      "preco": 81.89
+      "preco": 81.89,
+      "obs": "",
+      "pagaram": []
     },
     {
       "linha": 25,
@@ -311,7 +357,9 @@ window.DADOS = {
         "Lukka",
         "Mocorei"
       ],
-      "preco": 26.39
+      "preco": 26.39,
+      "obs": "",
+      "pagaram": []
     },
     {
       "linha": 26,
@@ -324,7 +372,9 @@ window.DADOS = {
         "Lukka",
         "Mocorei"
       ],
-      "preco": 40.8
+      "preco": 40.8,
+      "obs": "",
+      "pagaram": []
     },
     {
       "linha": 27,
@@ -337,7 +387,9 @@ window.DADOS = {
         "João",
         "Pedro"
       ],
-      "preco": 174
+      "preco": 174,
+      "obs": "",
+      "pagaram": []
     },
     {
       "linha": 28,
@@ -349,7 +401,9 @@ window.DADOS = {
         "Bruce",
         "Lukka"
       ],
-      "preco": 107.99
+      "preco": 107.99,
+      "obs": "",
+      "pagaram": []
     },
     {
       "linha": 29,
@@ -364,7 +418,9 @@ window.DADOS = {
         "Mocorei",
         "Pedro"
       ],
-      "preco": 148.99
+      "preco": 148.99,
+      "obs": "",
+      "pagaram": []
     },
     {
       "linha": 30,
@@ -377,7 +433,9 @@ window.DADOS = {
         "Mocorei",
         "Pedro"
       ],
-      "preco": 88.99
+      "preco": 88.99,
+      "obs": "",
+      "pagaram": []
     },
     {
       "linha": 31,
@@ -388,7 +446,9 @@ window.DADOS = {
       "participantes": [
         "Lukka"
       ],
-      "preco": 3.99
+      "preco": 3.99,
+      "obs": "",
+      "pagaram": []
     },
     {
       "linha": 32,
@@ -403,7 +463,9 @@ window.DADOS = {
         "Mocorei",
         "Pedro"
       ],
-      "preco": 32.99
+      "preco": 32.99,
+      "obs": "",
+      "pagaram": []
     },
     {
       "linha": 33,
@@ -415,7 +477,9 @@ window.DADOS = {
         "João",
         "Mocorei"
       ],
-      "preco": 29.69
+      "preco": 29.69,
+      "obs": "",
+      "pagaram": []
     },
     {
       "linha": 34,
@@ -426,7 +490,9 @@ window.DADOS = {
       "participantes": [
         "Mocorei"
       ],
-      "preco": 21.59
+      "preco": 21.59,
+      "obs": "",
+      "pagaram": []
     },
     {
       "linha": 35,
@@ -438,7 +504,9 @@ window.DADOS = {
         "João",
         "Mocorei"
       ],
-      "preco": 31.99
+      "preco": 31.99,
+      "obs": "",
+      "pagaram": []
     },
     {
       "linha": 36,
@@ -453,7 +521,9 @@ window.DADOS = {
         "Lukka",
         "Mocorei"
       ],
-      "preco": 97
+      "preco": 97,
+      "obs": "",
+      "pagaram": []
     },
     {
       "linha": 37,
@@ -469,7 +539,9 @@ window.DADOS = {
         "Mocorei",
         "Pedro"
       ],
-      "preco": 58.49
+      "preco": 58.49,
+      "obs": "",
+      "pagaram": []
     },
     {
       "linha": 38,
@@ -481,7 +553,9 @@ window.DADOS = {
         "João",
         "Lukka"
       ],
-      "preco": 18.59
+      "preco": 18.59,
+      "obs": "",
+      "pagaram": []
     },
     {
       "linha": 39,
@@ -492,7 +566,9 @@ window.DADOS = {
       "participantes": [
         "Lukka"
       ],
-      "preco": 19.13
+      "preco": 19.13,
+      "obs": "",
+      "pagaram": []
     },
     {
       "linha": 40,
@@ -505,7 +581,9 @@ window.DADOS = {
         "Mocorei",
         "Pedro"
       ],
-      "preco": 60
+      "preco": 60,
+      "obs": "",
+      "pagaram": []
     },
     {
       "linha": 41,
@@ -516,7 +594,9 @@ window.DADOS = {
       "participantes": [
         "Lukka"
       ],
-      "preco": 29.59
+      "preco": 29.59,
+      "obs": "",
+      "pagaram": []
     },
     {
       "linha": 42,
@@ -529,7 +609,9 @@ window.DADOS = {
         "Mocorei",
         "Pedro"
       ],
-      "preco": 249
+      "preco": 249,
+      "obs": "",
+      "pagaram": []
     },
     {
       "linha": 43,
@@ -541,7 +623,9 @@ window.DADOS = {
         "Bruce",
         "Pedro"
       ],
-      "preco": 229
+      "preco": 229,
+      "obs": "",
+      "pagaram": []
     },
     {
       "linha": 44,
@@ -552,7 +636,9 @@ window.DADOS = {
       "participantes": [
         "João"
       ],
-      "preco": 3.3
+      "preco": 3.3,
+      "obs": "",
+      "pagaram": []
     },
     {
       "linha": 45,
@@ -563,7 +649,9 @@ window.DADOS = {
       "participantes": [
         "João"
       ],
-      "preco": 7.39
+      "preco": 7.39,
+      "obs": "",
+      "pagaram": []
     },
     {
       "linha": 46,
@@ -574,7 +662,9 @@ window.DADOS = {
       "participantes": [
         "João"
       ],
-      "preco": 5.49
+      "preco": 5.49,
+      "obs": "",
+      "pagaram": []
     },
     {
       "linha": 47,
@@ -585,7 +675,9 @@ window.DADOS = {
       "participantes": [
         "João"
       ],
-      "preco": 7.3
+      "preco": 7.3,
+      "obs": "",
+      "pagaram": []
     },
     {
       "linha": 48,
@@ -596,7 +688,9 @@ window.DADOS = {
       "participantes": [
         "João"
       ],
-      "preco": 15.2
+      "preco": 15.2,
+      "obs": "",
+      "pagaram": []
     },
     {
       "linha": 49,
@@ -607,7 +701,9 @@ window.DADOS = {
       "participantes": [
         "João"
       ],
-      "preco": 6
+      "preco": 6,
+      "obs": "",
+      "pagaram": []
     },
     {
       "linha": 50,
@@ -618,7 +714,9 @@ window.DADOS = {
       "participantes": [
         "João"
       ],
-      "preco": 5.8
+      "preco": 5.8,
+      "obs": "",
+      "pagaram": []
     },
     {
       "linha": 51,
@@ -632,7 +730,9 @@ window.DADOS = {
         "Lukka",
         "Mocorei"
       ],
-      "preco": 63.6
+      "preco": 63.6,
+      "obs": "",
+      "pagaram": []
     },
     {
       "linha": 52,
@@ -643,7 +743,9 @@ window.DADOS = {
       "participantes": [
         "Luquinhas"
       ],
-      "preco": 216
+      "preco": 216,
+      "obs": "",
+      "pagaram": []
     },
     {
       "linha": 53,
@@ -654,7 +756,9 @@ window.DADOS = {
       "participantes": [
         "Luquinhas"
       ],
-      "preco": 250
+      "preco": 250,
+      "obs": "",
+      "pagaram": []
     },
     {
       "linha": 54,
@@ -665,7 +769,9 @@ window.DADOS = {
       "participantes": [
         "Luquinhas"
       ],
-      "preco": 75
+      "preco": 75,
+      "obs": "",
+      "pagaram": []
     },
     {
       "linha": 55,
@@ -677,7 +783,9 @@ window.DADOS = {
         "João",
         "Lukka"
       ],
-      "preco": 17.99
+      "preco": 17.99,
+      "obs": "",
+      "pagaram": []
     },
     {
       "linha": 56,
@@ -688,7 +796,9 @@ window.DADOS = {
       "participantes": [
         "Luquinhas"
       ],
-      "preco": 350
+      "preco": 350,
+      "obs": "",
+      "pagaram": []
     },
     {
       "linha": 57,
@@ -700,7 +810,9 @@ window.DADOS = {
         "João",
         "Mocorei"
       ],
-      "preco": 25.99
+      "preco": 25.99,
+      "obs": "",
+      "pagaram": []
     },
     {
       "linha": 58,
@@ -712,7 +824,9 @@ window.DADOS = {
         "Lukka",
         "Mocorei"
       ],
-      "preco": 5.99
+      "preco": 5.99,
+      "obs": "",
+      "pagaram": []
     },
     {
       "linha": 59,
@@ -725,7 +839,9 @@ window.DADOS = {
         "João",
         "Mocorei"
       ],
-      "preco": 265
+      "preco": 265,
+      "obs": "",
+      "pagaram": []
     },
     {
       "linha": 60,
@@ -736,7 +852,9 @@ window.DADOS = {
       "participantes": [
         "Lukka"
       ],
-      "preco": 8.89
+      "preco": 8.89,
+      "obs": "",
+      "pagaram": []
     },
     {
       "linha": 61,
@@ -747,7 +865,9 @@ window.DADOS = {
       "participantes": [
         "Luquinhas"
       ],
-      "preco": 47
+      "preco": 47,
+      "obs": "",
+      "pagaram": []
     },
     {
       "linha": 62,
@@ -758,7 +878,9 @@ window.DADOS = {
       "participantes": [
         "Luquinhas"
       ],
-      "preco": 165
+      "preco": 165,
+      "obs": "",
+      "pagaram": []
     },
     {
       "linha": 63,
@@ -769,7 +891,9 @@ window.DADOS = {
       "participantes": [
         "Luquinhas"
       ],
-      "preco": 6
+      "preco": 6,
+      "obs": "",
+      "pagaram": []
     },
     {
       "linha": 64,
@@ -780,7 +904,9 @@ window.DADOS = {
       "participantes": [
         "Luquinhas"
       ],
-      "preco": 2
+      "preco": 2,
+      "obs": "Luquinhas entrou",
+      "pagaram": []
     },
     {
       "linha": 65,
@@ -791,7 +917,9 @@ window.DADOS = {
       "participantes": [
         "João"
       ],
-      "preco": 16.44
+      "preco": 16.44,
+      "obs": "",
+      "pagaram": []
     },
     {
       "linha": 66,
@@ -802,7 +930,9 @@ window.DADOS = {
       "participantes": [
         "João"
       ],
-      "preco": 37.8
+      "preco": 37.8,
+      "obs": "",
+      "pagaram": []
     },
     {
       "linha": 67,
@@ -813,7 +943,9 @@ window.DADOS = {
       "participantes": [
         "João"
       ],
-      "preco": 4.74
+      "preco": 4.74,
+      "obs": "",
+      "pagaram": []
     },
     {
       "linha": 68,
@@ -825,7 +957,9 @@ window.DADOS = {
         "João",
         "Lukka"
       ],
-      "preco": 18.74
+      "preco": 18.74,
+      "obs": "",
+      "pagaram": []
     },
     {
       "linha": 69,
@@ -836,7 +970,9 @@ window.DADOS = {
       "participantes": [
         "João"
       ],
-      "preco": 7.99
+      "preco": 7.99,
+      "obs": "",
+      "pagaram": []
     },
     {
       "linha": 70,
@@ -847,7 +983,9 @@ window.DADOS = {
       "participantes": [
         "Lukka"
       ],
-      "preco": 41.08
+      "preco": 41.08,
+      "obs": "",
+      "pagaram": []
     },
     {
       "linha": 71,
@@ -859,7 +997,9 @@ window.DADOS = {
         "João",
         "Lukka"
       ],
-      "preco": 60
+      "preco": 60,
+      "obs": "",
+      "pagaram": []
     },
     {
       "linha": 72,
@@ -870,7 +1010,9 @@ window.DADOS = {
       "participantes": [
         "João"
       ],
-      "preco": 17
+      "preco": 17,
+      "obs": "",
+      "pagaram": []
     },
     {
       "linha": 73,
@@ -884,7 +1026,9 @@ window.DADOS = {
         "Lukka",
         "Pedro"
       ],
-      "preco": 45
+      "preco": 45,
+      "obs": "",
+      "pagaram": []
     },
     {
       "linha": 74,
@@ -895,7 +1039,9 @@ window.DADOS = {
       "participantes": [
         "Mocorei"
       ],
-      "preco": 300
+      "preco": 300,
+      "obs": "",
+      "pagaram": []
     },
     {
       "linha": 75,
@@ -906,7 +1052,9 @@ window.DADOS = {
       "participantes": [
         "Bruce"
       ],
-      "preco": 18
+      "preco": 18,
+      "obs": "",
+      "pagaram": []
     },
     {
       "linha": 76,
@@ -917,7 +1065,9 @@ window.DADOS = {
       "participantes": [
         "João"
       ],
-      "preco": 37.47
+      "preco": 37.47,
+      "obs": "",
+      "pagaram": []
     },
     {
       "linha": 77,
@@ -933,7 +1083,9 @@ window.DADOS = {
         "Mocorei",
         "Pedro"
       ],
-      "preco": 88.99
+      "preco": 88.99,
+      "obs": "",
+      "pagaram": []
     },
     {
       "linha": 78,
@@ -944,7 +1096,9 @@ window.DADOS = {
       "participantes": [
         "João"
       ],
-      "preco": 23.74
+      "preco": 23.74,
+      "obs": "",
+      "pagaram": []
     },
     {
       "linha": 79,
@@ -959,7 +1113,9 @@ window.DADOS = {
         "Mocorei",
         "Pedro"
       ],
-      "preco": 204.99
+      "preco": 204.99,
+      "obs": "",
+      "pagaram": []
     },
     {
       "linha": 80,
@@ -970,7 +1126,9 @@ window.DADOS = {
       "participantes": [
         "Lukka"
       ],
-      "preco": 19.99
+      "preco": 19.99,
+      "obs": "",
+      "pagaram": []
     },
     {
       "linha": 81,
@@ -981,7 +1139,9 @@ window.DADOS = {
       "participantes": [
         "Lukka"
       ],
-      "preco": 8.59
+      "preco": 8.59,
+      "obs": "",
+      "pagaram": []
     },
     {
       "linha": 82,
@@ -995,7 +1155,9 @@ window.DADOS = {
         "Lukka",
         "Pedro"
       ],
-      "preco": 26.06
+      "preco": 26.06,
+      "obs": "",
+      "pagaram": []
     },
     {
       "linha": 83,
@@ -1006,7 +1168,9 @@ window.DADOS = {
       "participantes": [
         "Lukka"
       ],
-      "preco": 6.42
+      "preco": 6.42,
+      "obs": "",
+      "pagaram": []
     },
     {
       "linha": 84,
@@ -1019,7 +1183,9 @@ window.DADOS = {
         "João",
         "Mocorei"
       ],
-      "preco": 85
+      "preco": 85,
+      "obs": "",
+      "pagaram": []
     },
     {
       "linha": 85,
@@ -1033,7 +1199,9 @@ window.DADOS = {
         "Mocorei",
         "Pedro"
       ],
-      "preco": 155
+      "preco": 155,
+      "obs": "",
+      "pagaram": []
     },
     {
       "linha": 86,
@@ -1044,7 +1212,9 @@ window.DADOS = {
       "participantes": [
         "Mocorei"
       ],
-      "preco": 23.88
+      "preco": 23.88,
+      "obs": "",
+      "pagaram": []
     },
     {
       "linha": 87,
@@ -1055,13 +1225,9 @@ window.DADOS = {
       "participantes": [
         "Pedro"
       ],
-      "preco": 64.95
-    }
-  ],
-  "notas": [
-    {
-      "data": "2025-03-01",
-      "texto": "Luquinhas entrou"
+      "preco": 64.95,
+      "obs": "",
+      "pagaram": []
     }
   ],
   "correcoes": [

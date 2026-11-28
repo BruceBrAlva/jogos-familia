@@ -125,7 +125,6 @@ const anotar = (tipo, texto) => correcoes.push({ tipo, texto });
 
 const COLS = ['E', 'F', 'G', 'H', 'I', 'J', 'K'];
 const jogos = [];
-const notas = [];
 const vistos = new Map();
 const renomeados = [];
 const contas = {};
@@ -155,10 +154,10 @@ for (let r = 2; r <= 5000; r++) {
   if (!participantes.length) anotar('aviso', `"${nome}" (linha ${r}) não tem ninguém marcado como "Comprou".`);
   if (!participantes.includes(conta)) anotar('aviso', `"${nome}" (linha ${r}) está na conta de ${conta}, mas ${conta} não está marcado como participante.`);
 
-  const nota = limpar(J['N' + r]);
-  if (nota && data) notas.push({ data, texto: nota.replace(/Lukinhas/g, 'Luquinhas').replace(/Entrou/g, 'entrou') });
+  const obs = limpar(J['N' + r]);
+  const pagaram = limpar(J['O' + r]).split(',').map(pessoa).filter(p => p && participantes.includes(p) && p !== conta);
 
-  jogos.push({ linha: r, nome, data, conta, acertado, participantes, preco });
+  jogos.push({ linha: r, nome, data, conta, acertado, participantes, preco, obs, pagaram });
 }
 
 for (const [de, lista] of Object.entries(contas))
@@ -186,7 +185,6 @@ const dados = {
   geradoEm: new Date().toISOString().slice(0, 10),
   pessoas: PESSOAS.map(nome => ({ nome })),
   jogos,
-  notas,
   correcoes,
 };
 

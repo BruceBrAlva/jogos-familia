@@ -14,13 +14,16 @@
         <span class="logo" aria-hidden="true">🎮</span>
         <div>
           <h1>Jogos da Família</h1>
-          <p class="sub" id="sub"></p>
+          <p class="sub"><span id="sub"></span> <span id="status" class="status"></span></p>
         </div>
       </div>
-      <label class="eu">
-        <span>Eu sou</span>
-        <select id="eu"><option value="">Todo mundo</option></select>
-      </label>
+      <div class="topo-acoes">
+        <label class="eu">
+          <span>Eu sou</span>
+          <select id="eu"><option value="">Todo mundo</option></select>
+        </label>
+        <button id="btn-editar" class="btn"></button>
+      </div>
     </div>
     <nav class="abas" role="tablist">
       <button role="tab" data-aba="resumo" aria-selected="true">Resumo</button>
@@ -38,7 +41,7 @@
       <div class="card">
         <div class="card-topo">
           <h2>Por pessoa</h2>
-          <p class="dica">"Sua parte" é a soma das cotas de cada jogo. "Saldo" considera só jogos ainda não acertados.</p>
+          <p class="dica">"Sua parte" é a soma das cotas de cada jogo. "Saldo" conta só o que ainda não foi pago.</p>
         </div>
         <div class="tabela-wrap">
           <table class="tabela" id="tab-pessoas">
@@ -73,7 +76,6 @@
         <p class="dica" id="dica-modo"></p>
         <div id="lista-acertos" class="acertos"></div>
       </div>
-
     </section>
 
     <!-- JOGOS -->
@@ -93,7 +95,9 @@
             <option value="dividido">Só divididos</option>
             <option value="sozinho">Só sozinho</option>
           </select>
+          <button id="btn-novo" class="btn btn-primario" title="Atalho: N">+ Adicionar jogo</button>
         </div>
+        <p class="dica legenda" id="legenda"></p>
         <div class="tabela-wrap">
           <table class="tabela" id="tab-jogos">
             <thead><tr>
@@ -103,10 +107,11 @@
               <th>Participantes</th>
               <th data-ord="preco" class="num">Preço</th>
               <th data-ord="cota" class="num">Por pessoa</th>
-              <th data-ord="acertado">Situação</th>
+              <th data-ord="aberto">Situação</th>
+              <th class="col-acoes"><span class="sr">Ações</span></th>
             </tr></thead>
             <tbody></tbody>
-            <tfoot><tr><td colspan="7" id="rodape-jogos"></td></tr></tfoot>
+            <tfoot><tr><td colspan="8" id="rodape-jogos"></td></tr></tfoot>
           </table>
         </div>
       </div>
@@ -124,12 +129,81 @@
     </section>
   </main>
 
-  <footer class="rodape">
-    Dados da planilha "Familia." · atualizado em <span id="gerado"></span> ·
-    para atualizar, rode <code>node scripts/importar.js</code>
-  </footer>
+  <footer class="rodape" id="rodape"></footer>
 
+  <!-- Formulário de jogo -->
+  <dialog id="dlg-jogo" class="dlg">
+    <form id="form-jogo" method="dialog" novalidate>
+      <div class="dlg-topo">
+        <h2 id="form-titulo">Adicionar jogo</h2>
+        <button type="button" class="btn-x" data-fechar aria-label="Fechar">×</button>
+      </div>
+      <label class="campo">
+        <span>Nome do jogo</span>
+        <input name="nome" required maxlength="150" autocomplete="off" list="lista-nomes" autofocus>
+        <datalist id="lista-nomes"></datalist>
+      </label>
+      <div class="linha2">
+        <label class="campo">
+          <span>Data da compra</span>
+          <input name="data" type="date" required>
+        </label>
+        <label class="campo">
+          <span>Preço (R$)</span>
+          <input name="preco" inputmode="decimal" required placeholder="0,00" autocomplete="off">
+        </label>
+      </div>
+      <label class="campo">
+        <span>Na conta de quem?</span>
+        <select name="conta" required></select>
+      </label>
+      <fieldset class="campo">
+        <legend>Quem entrou na divisão</legend>
+        <div class="opcoes" id="opt-participantes"></div>
+      </fieldset>
+      <fieldset class="campo" id="fs-pagaram">
+        <legend>Quem já pagou a sua parte</legend>
+        <div class="opcoes" id="opt-pagaram"></div>
+      </fieldset>
+      <label class="campo">
+        <span>Observação <em>(opcional)</em></span>
+        <input name="obs" maxlength="200" autocomplete="off" placeholder="Ex.: Fulano entrou na família">
+      </label>
+      <p class="previa" id="previa"></p>
+      <p class="erro" id="form-erro" role="alert"></p>
+      <div class="dlg-acoes">
+        <button type="button" class="btn btn-perigo" id="btn-excluir">Excluir</button>
+        <span class="esp"></span>
+        <button type="button" class="btn" data-fechar>Cancelar</button>
+        <button type="submit" class="btn btn-primario" id="btn-salvar">Salvar</button>
+      </div>
+    </form>
+  </dialog>
 
+  <!-- Senha -->
+  <dialog id="dlg-senha" class="dlg dlg-peq">
+    <form id="form-senha" method="dialog">
+      <div class="dlg-topo">
+        <h2>Entrar para editar</h2>
+        <button type="button" class="btn-x" data-fechar aria-label="Fechar">×</button>
+      </div>
+      <p class="dica">Use a senha da família. Ela fica salva só neste navegador.</p>
+      <label class="campo">
+        <span>Senha</span>
+        <input name="senha" type="password" required autocomplete="current-password" autofocus>
+      </label>
+      <p class="erro" id="senha-erro" role="alert"></p>
+      <div class="dlg-acoes">
+        <span class="esp"></span>
+        <button type="button" class="btn" data-fechar>Cancelar</button>
+        <button type="submit" class="btn btn-primario">Entrar</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"><span id="toast-msg"></span><button id="toast-acao" class="toast-acao" hidden></button></div>
+
+  <script src="data/config.js"></script>
   <script src="data/dados.js"></script>
   <script src="app.js"></script>
 </body>

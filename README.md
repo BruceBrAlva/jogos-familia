@@ -4,54 +4,76 @@ Site que organiza a planilha **"Familia."** (Google Sheets) dos jogos comprados 
 
 Site: https://brucebralva.github.io/jogos-familia/
 
-> O repositório é público. Por isso as chaves Pix e a planilha original (`planilha.xlsx`) **não** vão para o GitHub: o `.gitignore` deixa a planilha de fora e o script não exporta o Pix.
+> O repositório é público. Por isso as chaves Pix, a senha de edição e a planilha original (`planilha.xlsx`) **não** vão para o GitHub.
 
-## O que o site mostra
+## O que o site faz
 
 - **Resumo**: total gasto, quanto cada um gastou (a sua parte), quanto pagou na própria conta e o saldo em aberto.
-- **Acertos**: quem paga quem e quanto. Tem dois modos:
-  - *Por jogo*: cada um paga o dono da conta, já descontando o que um deve ao outro.
+- **Acertos**: quem paga quem e quanto.
+  - *Por jogo*: cada um paga o dono da conta, já descontando o que um deve ao outro. No modo edição, o botão **Pago** marca de uma vez todos os jogos daquele acerto.
   - *Menos transferências*: junta os saldos e chega no menor número de Pix.
-- **Jogos**: lista com busca, filtros (participante, conta, situação, sozinho/dividido) e ordenação.
-- **Correções**: o que foi corrigido na planilha e avisos da última importação.
+- **Jogos**: lista com busca, filtros e ordenação. No modo edição:
+  - **+ Adicionar jogo** (ou a tecla **N**) abre o formulário.
+  - Clicar no **nome de uma pessoa** marca se ela já pagou a parte dela naquele jogo.
+  - Clicar em **Em aberto / Acertado** marca o jogo inteiro.
+  - **✎** edita qualquer campo ou exclui o jogo.
+  - Quase tudo tem **Desfazer** na mensagem que aparece embaixo.
+- **"Eu sou"**, no topo, destaca os seus jogos e mostra só os seus acertos.
 
-Todos os jogos até 28/11/2026 estão marcados como acertados, então hoje ninguém deve nada. Jogos novos com **"Acertado?" = Não** voltam a entrar na conta.
+Tudo o que é alterado no site vai direto para a planilha do Google.
 
-No topo, **"Eu sou"** destaca os seus jogos e mostra só os seus acertos.
+## Como o pagamento é guardado na planilha
 
-Só os jogos com **"Acertado?" = Não** (coluna D da planilha) entram na conta de quem deve para quem.
+Na aba **Jogos**:
 
-## Como abrir
+| Coluna | Significado |
+|---|---|
+| D — **Acertado?** | `Sim` quando todo mundo já pagou a sua parte. O site atualiza sozinho. |
+| E a K — uma por pessoa | `Comprou` (entrou na divisão) ou `Não comprou`. |
+| O — **Já pagaram** | Nomes de quem já pagou, separados por vírgula (ex.: `João, Pedro`). Fica vazio quando o jogo está acertado. |
 
-Pelo link acima, ou abrindo o `index.html` no navegador (dois cliques).
+O dono da conta ("Na conta de Quem?") já pagou o jogo inteiro, então nunca deve nada.
 
-Se preferir um servidor local:
+As abas **Acertos** e **Saldos** da planilha calculam o mesmo que o site.
 
-```bash
-node scripts/servir.js
-# abre em http://localhost:8080
-```
+## Editar pelo site (instalar uma vez)
 
-## Como atualizar os dados
+O site fica no GitHub Pages, que não grava nada. Quem grava na planilha é um pequeno **Apps Script** dentro dela.
+
+1. Abra a planilha **Familia.** → menu **Extensões → Apps Script**.
+2. Apague o que estiver no arquivo `Código.gs` e cole o conteúdo de
+   [`apps-script/Codigo.gs`](https://raw.githubusercontent.com/BruceBrAlva/jogos-familia/main/apps-script/Codigo.gs).
+3. Na linha `const SENHA = 'troque-esta-senha';`, troque pela senha que a família vai usar. Salve (Ctrl+S).
+4. No topo, escolha a função **testar** e clique em **Executar**. O Google vai pedir permissão:
+   **Revisar permissões → sua conta → Avançado → Acessar (não seguro) → Permitir**.
+   (O aviso aparece porque o script é seu e não foi verificado pelo Google.)
+5. **Implantar → Nova implantação** → engrenagem → **App da Web**:
+   - Executar como: **Eu**
+   - Quem pode acessar: **Qualquer pessoa**
+   - **Implantar** e copie o **URL do app da Web** (termina em `/exec`).
+6. Coloque esse URL em `data/config.js` (`api: 'https://script.google.com/macros/s/…/exec'`), dê commit e push.
+
+Pronto: no site, clique em **Editar** e use a senha.
+
+**Se mudar o `Codigo.gs` depois:** Implantar → Gerenciar implantações → ✎ → Versão: **Nova versão** → Implantar. Assim o URL continua o mesmo.
+
+**Segurança:** qualquer pessoa pode *ver* os jogos (o site já é público), mas só quem tem a senha consegue *alterar*. Depois de 10 senhas erradas, o script bloqueia novas tentativas por 10 minutos. As chaves Pix nunca saem da planilha.
+
+## Cópia de segurança dos dados
+
+Se o Apps Script estiver fora do ar, o site mostra a última cópia salva em `data/dados.js` (só leitura). Para atualizar essa cópia:
 
 1. No Google Sheets: **Arquivo → Fazer download → Microsoft Excel (.xlsx)**.
 2. Salve como `planilha.xlsx` nesta pasta (ela não vai para o GitHub).
-3. Rode:
-
-```bash
-node scripts/importar.js
-```
-
-Isso gera de novo o `data/dados.js`. Depois é só dar commit e push; o GitHub Pages atualiza sozinho em cerca de um minuto.
-
-As correções automáticas ficam no topo de `scripts/importar.js`:
-`APELIDOS` (ex.: "Lucas" → Mocorei) e `RENOMEAR` (nomes de jogos). Linhas repetidas são ignoradas e aparecem como aviso na aba Correções.
+3. Rode `node scripts/importar.js`, depois dê commit e push.
 
 ## Arquivos
 
 | Arquivo | O que é |
 |---|---|
 | `index.html`, `styles.css`, `app.js` | O site |
-| `data/dados.js` | Dados já corrigidos (gerado pelo script) |
-| `scripts/importar.js` | Lê a planilha, corrige e gera `data/dados.js` |
-| `scripts/servir.js` | Servidor local opcional |
+| `apps-script/Codigo.gs` | API que lê e grava na planilha (vai dentro do Google Sheets) |
+| `data/config.js` | Endereço do Apps Script |
+| `data/dados.js` | Cópia dos dados para quando a planilha não responde |
+| `scripts/importar.js` | Gera `data/dados.js` a partir da planilha baixada |
+| `scripts/servir.js` | Servidor local opcional (`node scripts/servir.js` → http://localhost:8080) |

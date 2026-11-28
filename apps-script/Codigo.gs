@@ -1,0 +1,232 @@
+/**
+ * API da planilha "Familia." para o site Jogos da Família.
+ *
+ * Como instalar: veja o README do repositório (seção "Editar pelo site").
+ *
+ * GET  ?acao=listar               -> lista os jogos (não precisa de senha)
+ * POST {senha, acao, ...}         -> altera a planilha (precisa da senha)
+ *   acao = "verificar"            -> só confere a senha
+ *   acao = "adicionar"            -> {jogo}
+ *   acao = "editar"               -> {linha, nome, jogo}
+ *   acao = "excluir"              -> {linha, nome}
+ *   acao = "pagamento"            -> {itens: [{linha, nome, pessoa, pago}]}
+ *   acao = "acertar"              -> {linha, nome, acertado}
+ *
+ * Toda resposta de escrita devolve a lista atualizada.
+ */
+
+// >>> TROQUE ESTA SENHA antes de publicar. Ela não vai para o GitHub. <<<
+const SENHA = 'troque-esta-senha';
+
+const ABA = 'Jogos';
+const COL = { nome: 1, data: 2, conta: 3, acertado: 4, primeiraPessoa: 5, preco: 12, dividido: 13, obs: 14, pagaram: 15 };
+const NUM_COLS = 15; // A..O
+const COMPROU = 'Comprou';
+const NAO_COMPROU = 'Não comprou';
+
+// ---------- entrada ----------
+function doGet(e) {
+  return responder_(() => {
+    const acao = (e && e.parameter && e.parameter.acao) || 'listar';
+    if (acao !== 'listar') throw new Error('Ação inválida');
+    return { dados: listar_() };
+  });
+}
+
+function doPost(e) {
+  return responder_(() => {
+    const req = JSON.parse((e && e.postData && e.postData.contents) || '{}');
+    conferirSenha_(req.senha);
+    if (req.acao === 'verificar') return {};
+
+    const lock = LockService.getScriptLock();
+    lock.waitLock(20000);
+    try {
+      const aba = aba_();
+      switch (req.acao) {
+        case 'adicionar': adicionar_(aba, req.jogo); break;
+        case 'editar': editar_(aba, req.linha, req.nome, req.jogo); break;
+        case 'excluir': excluir_(aba, req.linha, req.nome); break;
+        case 'pagamento': (req.itens || []).forEach(it => pagamento_(aba, it)); break;
+        case 'acertar': acertar_(aba, req.linha, req.nome, !!req.acertado); break;
+        default: throw new Error('Ação inválida');
+      }
+      SpreadsheetApp.flush();
+      return { dados: listar_() };
+    } finally {
+      lock.releaseLock();
+    }
+  });
+}
+
+function responder_(fn) {
+  let saida;
+  try { saida = Object.assign({ ok: true }, fn()); }
+  catch (err) { saida = { ok: false, erro: String(err && err.message || err) }; }
+  return ContentService.createTextOutput(JSON.stringify(saida)).setMimeType(ContentService.MimeType.JSON);
+}
+
+// ---------- senha (com limite de tentativas) ----------
+function conferirSenha_(senha) {
+  if (SENHA === 'troque-esta-senha') throw new Error('A senha ainda não foi definida no Apps Script.');
+  const cache = CacheService.getScriptCache();
+  const erros = Number(cache.get('erros') || 0);
+  if (erros >= 10) throw new Error('Muitas tentativas erradas. Espere 10 minutos.');
+  if (senha !== SENHA) {
+    cache.put('erros', String(erros + 1), 600);
+    throw new Error('Senha errada.');
+  }
+}
+
+// ---------- leitura ----------
+function aba_() {
+  const aba = SpreadsheetApp.getActive().getSheetByName(ABA);
+  if (!aba) throw new Error('Aba "' + ABA + '" não encontrada');
+  return aba;
+}
+
+function pessoas_(aba) {
+  return aba.getRange(1, COL.primeiraPessoa, 1, 7).getValues()[0].map(v => String(v).trim());
+}
+
+function listar_() {
+  const aba = aba_();
+  const pessoas = pessoas_(aba);
+  const ultima = aba.getLastRow();
+  const tz = SpreadsheetApp.getActive().getSpreadsheetTimeZone();
+  const jogos = [];
+  if (ultima >= 2) {
+    const valores = aba.getRange(2, 1, ultima - 1, NUM_COLS).getValues();
+    valores.forEach((v, i) => {
+      const nome = String(v[COL.nome - 1]).trim();
+      if (!nome) return;
+      const participantes = pessoas.filter((p, k) => String(v[COL.primeiraPessoa - 1 + k]).trim() === COMPROU);
+      const d = v[COL.data - 1];
+      jogos.push({
+        linha: i + 2,
+        nome,
+        data: Object.prototype.toString.call(d) === '[object Date]' ? Utilities.formatDate(d, tz, 'yyyy-MM-dd') : null,
+        conta: String(v[COL.conta - 1]).trim(),
+        acertado: String(v[COL.acertado - 1]).trim().toLowerCase() === 'sim',
+        participantes,
+        preco: Math.round(Number(v[COL.preco - 1]) * 100) / 100 || 0,
+        obs: String(v[COL.obs - 1] || '').trim(),
+        pagaram: lista_(v[COL.pagaram - 1]),
+      });
+    });
+  }
+  return { pessoas, jogos, lidoEm: new Date().toISOString() };
+}
+
+const lista_ = s => String(s || '').split(',').map(x => x.trim()).filter(Boolean);
+
+// ---------- escrita ----------
+function acharLinha_(aba, linha, nome) {
+  nome = String(nome || '').trim();
+  const ultima = aba.getLastRow();
+  if (linha >= 2 && linha <= ultima && String(aba.getRange(linha, COL.nome).getValue()).trim() === nome) return linha;
+  // a linha mudou (alguém adicionou ou apagou um jogo): procura pelo nome
+  const nomes = aba.getRange(2, COL.nome, Math.max(ultima - 1, 1), 1).getValues().map(r => String(r[0]).trim());
+  const achados = [];
+  nomes.forEach((n, i) => { if (n === nome) achados.push(i + 2); });
+  if (achados.length === 1) return achados[0];
+  throw new Error('Não achei "' + nome + '" na planilha (ou há mais de um com esse nome). Recarregue o site.');
+}
+
+function validar_(jogo, pessoas) {
+  if (!jogo) throw new Error('Jogo vazio');
+  const nome = String(jogo.nome || '').trim();
+  if (!nome || nome.length > 150) throw new Error('Nome do jogo inválido');
+  const m = String(jogo.data || '').match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!m) throw new Error('Data inválida');
+  const preco = Number(jogo.preco);
+  if (!(preco >= 0 && preco <= 100000)) throw new Error('Preço inválido');
+  const conta = String(jogo.conta || '').trim();
+  if (pessoas.indexOf(conta) < 0) throw new Error('Conta inválida: ' + conta);
+  const participantes = (jogo.participantes || []).map(p => String(p).trim()).filter(p => pessoas.indexOf(p) >= 0);
+  if (participantes.indexOf(conta) < 0) participantes.push(conta);
+  const pagaram = (jogo.pagaram || []).map(p => String(p).trim()).filter(p => participantes.indexOf(p) >= 0 && p !== conta);
+  return {
+    nome,
+    data: new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])),
+    conta, preco, participantes, pagaram,
+    obs: String(jogo.obs || '').trim().slice(0, 200),
+  };
+}
+
+// Evita que um texto vire fórmula na planilha
+const texto_ = s => /^[=+\-@]/.test(s) ? "'" + s : s;
+
+// Sim quando todo mundo (fora o dono da conta) já pagou
+function estadoPagamento_(participantes, conta, pagaram) {
+  const devem = participantes.filter(p => p !== conta);
+  const todos = devem.every(p => pagaram.indexOf(p) >= 0);
+  return todos ? { acertado: 'Sim', pagaram: '' } : { acertado: 'Não', pagaram: devem.filter(p => pagaram.indexOf(p) >= 0).join(', ') };
+}
+
+function escreverLinha_(aba, linha, j, pessoas) {
+  const est = estadoPagamento_(j.participantes, j.conta, j.pagaram);
+  aba.getRange(linha, COL.nome, 1, 4).setValues([[texto_(j.nome), j.data, j.conta, est.acertado]]);
+  aba.getRange(linha, COL.primeiraPessoa, 1, 7).setValues([pessoas.map(p => j.participantes.indexOf(p) >= 0 ? COMPROU : NAO_COMPROU)]);
+  aba.getRange(linha, COL.preco).setValue(j.preco);
+  aba.getRange(linha, COL.obs, 1, 2).setValues([[texto_(j.obs), est.pagaram]]);
+}
+
+function adicionar_(aba, jogo) {
+  const pessoas = pessoas_(aba);
+  const j = validar_(jogo, pessoas);
+  // jogo novo entra no topo, como na planilha
+  aba.insertRowBefore(2);
+  aba.getRange(3, 1, 1, NUM_COLS).copyTo(aba.getRange(2, 1, 1, NUM_COLS), SpreadsheetApp.CopyPasteType.PASTE_FORMAT, false);
+  aba.getRange(3, COL.dividido).copyTo(aba.getRange(2, COL.dividido), SpreadsheetApp.CopyPasteType.PASTE_FORMULA, false);
+  escreverLinha_(aba, 2, j, pessoas);
+}
+
+function editar_(aba, linha, nome, jogo) {
+  const pessoas = pessoas_(aba);
+  const j = validar_(jogo, pessoas);
+  escreverLinha_(aba, acharLinha_(aba, linha, nome), j, pessoas);
+}
+
+function excluir_(aba, linha, nome) {
+  const l = acharLinha_(aba, linha, nome);
+  // apaga só as colunas A..O: os quadros das colunas P em diante ficam no lugar
+  aba.getRange(l, 1, 1, NUM_COLS).deleteCells(SpreadsheetApp.Dimension.ROWS);
+}
+
+function lerJogo_(aba, l, pessoas) {
+  const v = aba.getRange(l, 1, 1, NUM_COLS).getValues()[0];
+  const conta = String(v[COL.conta - 1]).trim();
+  const participantes = pessoas.filter((p, k) => String(v[COL.primeiraPessoa - 1 + k]).trim() === COMPROU);
+  const acertado = String(v[COL.acertado - 1]).trim().toLowerCase() === 'sim';
+  // "Sim" sem lista = todo mundo pagou
+  const pagaram = acertado ? participantes.filter(p => p !== conta) : lista_(v[COL.pagaram - 1]);
+  return { conta, participantes, pagaram };
+}
+
+function pagamento_(aba, it) {
+  const pessoas = pessoas_(aba);
+  const l = acharLinha_(aba, it.linha, it.nome);
+  const j = lerJogo_(aba, l, pessoas);
+  const pessoa = String(it.pessoa || '').trim();
+  if (j.participantes.indexOf(pessoa) < 0) throw new Error(pessoa + ' não participa de "' + it.nome + '"');
+  if (pessoa === j.conta) return; // o dono da conta já pagou o jogo
+  let pagaram = j.pagaram.filter(p => p !== pessoa);
+  if (it.pago) pagaram.push(pessoa);
+  const est = estadoPagamento_(j.participantes, j.conta, pagaram);
+  aba.getRange(l, COL.acertado).setValue(est.acertado);
+  aba.getRange(l, COL.pagaram).setValue(est.pagaram);
+}
+
+function acertar_(aba, linha, nome, acertado) {
+  const l = acharLinha_(aba, linha, nome);
+  aba.getRange(l, COL.acertado).setValue(acertado ? 'Sim' : 'Não');
+  aba.getRange(l, COL.pagaram).setValue('');
+}
+
+// ---------- teste manual (rode no editor: Executar > testar) ----------
+function testar() {
+  const d = listar_();
+  Logger.log(d.jogos.length + ' jogos; pessoas: ' + d.pessoas.join(', '));
+  Logger.log(JSON.stringify(d.jogos[0]));
+}
