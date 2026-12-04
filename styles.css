@@ -358,3 +358,51 @@ button.tag:hover { filter: brightness(1.2); outline: 1px solid currentColor; }
   #tab-jogos tfoot tr, #tab-jogos tfoot td { display: block; padding: 10px 0 0; }
   .chip, button.chip { font-size: .8rem; padding: 3px 10px; }
 }
+
+/* ---------- pagar com Pix + comprovantes ---------- */
+.btn-pagar { padding: 4px 12px; min-height: 30px; }
+.btn-peq { padding: 4px 12px; min-height: 30px; }
+.campo[hidden], .rec-acoes:empty { display: none; }
+.dlg-grande { width: min(760px, calc(100vw - 24px)); }
+.passo { display: flex; align-items: center; gap: 8px; margin-top: 4px; }
+.passo-n { width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; background: var(--acento); color: #fff; font-size: .8rem; font-weight: 650; flex: none; }
+.pagar-pix { display: grid; grid-template-columns: auto 1fr; gap: 16px; align-items: start; }
+.pagar-pix[hidden] { display: none; }
+.pix-qr svg { display: block; width: 200px; height: 200px; border-radius: 10px; }
+.pix-lado { display: grid; gap: 8px; min-width: 0; }
+.pix-cc { width: 100%; resize: none; background: var(--bg); color: var(--fraco); border: 1px solid var(--linha); border-radius: 8px; padding: 8px 10px; font: .75rem/1.35 ui-monospace, Consolas, monospace; word-break: break-all; }
+.drop { display: block; border: 1.5px dashed var(--linha); border-radius: 10px; padding: 16px; text-align: center; cursor: pointer; color: var(--fraco); font-size: .9rem; transition: border-color .15s, background .15s; }
+.drop:hover, .drop.sobre, .drop:focus-within { border-color: var(--acento); background: color-mix(in srgb, var(--acento) 6%, transparent); }
+.drop.tem { padding: 8px; font-size: .85rem; }
+.arq-previa { display: flex; align-items: center; gap: 12px; font-size: .9rem; overflow-wrap: anywhere; }
+.arq-previa[hidden] { display: none; }
+.arq-previa img { width: 64px; height: 64px; object-fit: cover; border-radius: 8px; border: 1px solid var(--linha); flex: none; }
+.arq-icone { width: 64px; height: 64px; border-radius: 8px; display: grid; place-items: center; flex: none; background: color-mix(in srgb, var(--vermelho) 16%, transparent); color: var(--vermelho); font-weight: 650; font-size: .85rem; }
+
+.sit { display: inline-block; padding: 2px 9px; border-radius: 999px; font-size: .75rem; font-weight: 550; white-space: nowrap; border: 1px solid currentColor; }
+.sit-aguardando { color: var(--amarelo); border-style: dashed; }
+.sit-confirmado { color: var(--verde); }
+.sit-recusado { color: var(--vermelho); }
+.sit-cancelado { color: var(--fraco); }
+.rec-status { margin-top: 10px; padding-top: 10px; border-top: 1px dashed var(--linha); display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; font-size: .85rem; }
+.rec-txt { color: var(--fraco); flex: 1 1 240px; }
+.rec-acoes { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.aviso-conf { display: grid; gap: 2px; margin-top: 12px; padding: 10px 14px; border-radius: 10px; border: 1px solid color-mix(in srgb, var(--amarelo) 55%, transparent); background: color-mix(in srgb, var(--amarelo) 10%, transparent); font-size: .9rem; }
+.aviso-conf span { color: var(--fraco); }
+.rec-lista { list-style: none; margin: 0 0 12px; padding: 0; display: grid; gap: 8px; }
+.rec-lista li { border: 1px solid var(--linha); border-radius: 10px; padding: 10px 14px; background: var(--bg2); display: grid; gap: 6px; }
+.rec-lista li.meu { border-color: var(--acento); }
+.rec-topo { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.rec-topo > span:first-child { flex: 1; display: inline-flex; align-items: center; gap: 5px; flex-wrap: wrap; }
+.rec-topo .seta { color: var(--fraco); }
+.rec-topo .valor { font-weight: 650; font-variant-numeric: tabular-nums; }
+.rec-info { color: var(--fraco); font-size: .8rem; }
+.comp-corpo { display: grid; gap: 10px; }
+.comp-corpo img { max-width: 100%; max-height: 70vh; object-fit: contain; margin: 0 auto; display: block; border-radius: 8px; background: #fff; }
+.comp-corpo iframe { width: 100%; height: 70vh; border: 1px solid var(--linha); border-radius: 8px; background: #fff; }
+
+@media (max-width: 640px) {
+  .pagar-pix { grid-template-columns: 1fr; justify-items: center; }
+  .pix-lado { justify-items: stretch; width: 100%; }
+  .rec-acoes { width: 100%; }
+}

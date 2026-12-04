@@ -12,6 +12,11 @@
  *   acao = "excluir"              -> {linha, nome}
  *   acao = "pagamento"            -> {itens: [{linha, nome, pessoa, pago}]}
  *   acao = "acertar"              -> {linha, nome, acertado}
+ *   acao = "recibo"               -> {de, para, valor, itens, txid, arquivo: {nome, tipo, base64}}
+ *   acao = "confirmar"            -> {id}  (só quem recebeu)
+ *   acao = "recusar"              -> {id, motivo}  (só quem recebeu)
+ *   acao = "cancelar"             -> {id}  (só quem pagou)
+ *   acao = "comprovante"          -> {id}  devolve o arquivo do comprovante
  *
  * Toda resposta de escrita devolve a lista atualizada.
  */
@@ -45,6 +50,7 @@ function doPost(e) {
     conferirSenha_(req.senha);
     if (req.acao === 'verificar') return {};
     if (req.acao === 'pix') return { pix: lerPix_() };
+    if (req.acao === 'comprovante') return { arquivo: lerComprovante_(req.id) };
 
     const lock = LockService.getScriptLock();
     lock.waitLock(20000);
@@ -57,6 +63,8 @@ function doPost(e) {
         case 'excluir': feito = excluir_(aba, req.linha, req.nome); break;
         case 'pagamento': feito = resumoPagamentos_((req.itens || []).map(it => pagamento_(aba, it))); break;
         case 'acertar': feito = acertar_(aba, req.linha, req.nome, !!req.acertado); break;
+        case 'recibo': feito = novoRecibo_(req, pessoas_(aba)); break;
+        case 'confirmar': case 'recusar': case 'cancelar': feito = responderRecibo_(aba, req); break;
         default: throw new Error('Ação inválida');
       }
       registrar_(feito, req.autor, pessoas_(aba));
@@ -129,7 +137,162 @@ function listar_() {
       });
     });
   }
-  return { pessoas, jogos, historico: lerHistorico_(), lidoEm: new Date().toISOString() };
+  return { pessoas, jogos, historico: lerHistorico_(), recibos: listarRecibos_(), lidoEm: new Date().toISOString() };
+}
+
+// ---------- recibos: quem pagou manda o comprovante, quem recebeu confirma ----------
+// Cada pagamento vira uma linha na aba "Recibos". O arquivo fica numa pasta do Google Drive
+// de quem instalou o script, e só sai com a senha. Os jogos só são marcados como pagos
+// quando quem recebeu confirma.
+const ABA_REC = 'Recibos';
+const PASTA_REC = 'Comprovantes - Jogos da Família';
+const MAX_REC = 100;                 // quantos recibos o site mostra
+const MAX_ARQ = 10 * 1024 * 1024;    // 10 MB
+const TIPOS_ARQ = { 'application/pdf': 'pdf', 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/heic': 'heic', 'image/heif': 'heif' };
+const REC = { id: 1, criado: 2, de: 3, para: 4, valor: 5, jogos: 6, situacao: 7, respondido: 8, registrou: 9, motivo: 10, comprovante: 11, codigo: 12, arquivo: 13, itens: 14 };
+const NUM_REC = 14;
+const SIT = { aguardando: 'Aguardando', confirmado: 'Confirmado', recusado: 'Não recebido', cancelado: 'Cancelado' };
+
+function abaRecibos_() {
+  const p = planilha_();
+  let r = p.getSheetByName(ABA_REC);
+  if (!r) {
+    r = p.insertSheet(ABA_REC);
+    r.getRange(1, 1, 1, NUM_REC).setValues([['ID', 'Enviado em', 'Quem pagou', 'Para quem', 'Valor', 'Jogos', 'Situação',
+      'Respondido em', 'Enviado por (pelo "Eu sou")', 'Motivo', 'Comprovante', 'Código do Pix', 'ID do arquivo', 'Itens (uso do site)']]).setFontWeight('bold');
+    r.setFrozenRows(1);
+    r.setColumnWidth(6, 320); r.setColumnWidth(11, 260);
+    r.hideColumns(REC.arquivo, 2);
+  }
+  return r;
+}
+
+function pastaRecibos_() {
+  const props = PropertiesService.getScriptProperties();
+  const id = props.getProperty('pastaRecibos');
+  if (id) { try { return DriveApp.getFolderById(id); } catch (e) { /* apagaram a pasta: cria outra */ } }
+  const pasta = DriveApp.createFolder(PASTA_REC);
+  props.setProperty('pastaRecibos', pasta.getId());
+  return pasta;
+}
+
+const quando_ = d => Object.prototype.toString.call(d) === '[object Date]' ? d.toISOString() : null;
+
+function lerRecibos_(aba) {
+  const ultima = aba.getLastRow();
+  if (ultima < 2) return [];
+  return aba.getRange(2, 1, ultima - 1, NUM_REC).getValues().map((v, i) => {
+    let itens = [];
+    try { itens = JSON.parse(v[REC.itens - 1] || '[]'); } catch (e) { /* linha mexida à mão */ }
+    return {
+      linha: i + 2,
+      id: String(v[REC.id - 1]).trim(),
+      criado: quando_(v[REC.criado - 1]),
+      de: String(v[REC.de - 1]).trim(),
+      para: String(v[REC.para - 1]).trim(),
+      valor: Math.round(Number(v[REC.valor - 1]) * 100) / 100 || 0,
+      jogos: String(v[REC.jogos - 1] || '').replace(/^'/, ''),
+      situacao: String(v[REC.situacao - 1]).trim(),
+      respondido: quando_(v[REC.respondido - 1]),
+      motivo: String(v[REC.motivo - 1] || '').replace(/^'/, ''),
+      codigo: String(v[REC.codigo - 1] || ''),
+      arquivo: String(v[REC.arquivo - 1] || ''),
+      itens,
+    };
+  }).filter(r => r.id);
+}
+
+// o que o site recebe (sem o arquivo nem o link do Drive)
+function listarRecibos_() {
+  const aba = planilha_().getSheetByName(ABA_REC);
+  if (!aba) return [];
+  return lerRecibos_(aba).slice(-MAX_REC).reverse().map(r => ({
+    id: r.id, criado: r.criado, de: r.de, para: r.para, valor: r.valor, jogos: r.jogos,
+    situacao: r.situacao, respondido: r.respondido, motivo: r.motivo, codigo: r.codigo,
+  }));
+}
+
+function novoRecibo_(req, pessoas) {
+  const de = String(req.de || '').trim(), para = String(req.para || '').trim();
+  if (pessoas.indexOf(de) < 0 || pessoas.indexOf(para) < 0 || de === para) throw new Error('Pagamento inválido.');
+  const valor = Math.round(Number(req.valor) * 100) / 100;
+  if (!(valor > 0 && valor <= 100000)) throw new Error('Valor inválido.');
+  const itens = (req.itens || []).slice(0, 300).map(it => ({
+    linha: Number(it.linha) || 0, nome: String(it.nome || '').trim().slice(0, 150), pessoa: String(it.pessoa || '').trim(),
+  })).filter(it => it.nome && (it.pessoa === de || it.pessoa === para));
+  if (!itens.some(it => it.pessoa === de)) throw new Error('Nenhum jogo nesse pagamento.');
+
+  const arq = req.arquivo || {};
+  const tipo = String(arq.tipo || '').toLowerCase();
+  const ext = TIPOS_ARQ[tipo];
+  if (!ext) throw new Error('O comprovante precisa ser PDF ou imagem (JPG, PNG).');
+  const bytes = Utilities.base64Decode(String(arq.base64 || ''));
+  if (!bytes.length) throw new Error('O comprovante veio vazio.');
+  if (bytes.length > MAX_ARQ) throw new Error('O comprovante passou de 10 MB.');
+
+  const aba = abaRecibos_();
+  if (lerRecibos_(aba).some(r => r.situacao === SIT.aguardando && r.de === de && r.para === para))
+    throw new Error('Já tem um comprovante de ' + de + ' para ' + para + ' esperando ' + para + ' confirmar.');
+
+  const agora = new Date();
+  const id = 'R' + agora.getTime().toString(36).toUpperCase();
+  const nomeArq = Utilities.formatDate(agora, Session.getScriptTimeZone(), 'yyyy-MM-dd HH.mm') + ' ' + de + ' para ' + para + ' ' + dinheiro_(valor) + '.' + ext;
+  const arquivo = pastaRecibos_().createFile(Utilities.newBlob(bytes, tipo, nomeArq));
+  const nomes = [];
+  itens.forEach(it => { if (it.pessoa === de && nomes.indexOf(it.nome) < 0) nomes.push(it.nome); });
+  const jogos = nomes.join(', ');
+  aba.appendRow([id, agora, de, para, valor, texto_(jogos), SIT.aguardando, '', texto_(String(req.autor || '').trim().slice(0, 40)), '',
+    arquivo.getUrl(), String(req.txid || '').replace(/[^A-Za-z0-9]/g, '').slice(0, 25), arquivo.getId(), JSON.stringify(itens)]);
+  return de + ' mandou o comprovante de ' + dinheiro_(valor) + ' para ' + para + ' (' + nomesJuntos_(nomes.map(n => '"' + n + '"')) + '). Falta ' + para + ' confirmar';
+}
+
+function acharRecibo_(id) {
+  const aba = planilha_().getSheetByName(ABA_REC);
+  const r = aba && lerRecibos_(aba).filter(x => x.id === String(id || '').trim())[0];
+  if (!r) throw new Error('Comprovante não encontrado. Recarregue o site.');
+  return { aba, r };
+}
+
+// "confirmar" marca os jogos como pagos; "recusar" e "cancelar" só fecham o recibo
+function responderRecibo_(abaJogos, req) {
+  const { aba, r } = acharRecibo_(req.id);
+  if (r.situacao !== SIT.aguardando) throw new Error('Esse comprovante já foi respondido (' + r.situacao.toLowerCase() + ').');
+  const autor = String(req.autor || '').trim();
+  const quemPode = req.acao === 'cancelar' ? r.de : r.para;
+  if (autor !== quemPode) throw new Error('Só ' + quemPode + ' pode ' + (req.acao === 'cancelar' ? 'cancelar esse envio' : 'confirmar se recebeu') + '. Escolha "Eu sou: ' + quemPode + '" no topo do site.');
+
+  let situacao, texto, motivo = '';
+  if (req.acao === 'confirmar') {
+    const feitos = [], faltou = [];
+    r.itens.forEach(it => {
+      try { feitos.push(pagamento_(abaJogos, { linha: it.linha, nome: it.nome, pessoa: it.pessoa, pago: true })); }
+      catch (e) { faltou.push('"' + it.nome + '"'); }
+    });
+    situacao = SIT.confirmado;
+    texto = r.para + ' confirmou que recebeu ' + dinheiro_(r.valor) + ' de ' + r.de;
+    const pag = resumoPagamentos_(feitos);
+    if (pag) texto += ': ' + pag;
+    if (faltou.length) texto += ' (não achei ' + nomesJuntos_(faltou) + ' na planilha)';
+  } else if (req.acao === 'recusar') {
+    situacao = SIT.recusado;
+    motivo = String(req.motivo || '').trim().slice(0, 200);
+    texto = r.para + ' disse que não recebeu os ' + dinheiro_(r.valor) + ' de ' + r.de + (motivo ? ': "' + motivo + '"' : '');
+  } else {
+    situacao = SIT.cancelado;
+    texto = r.de + ' cancelou o comprovante de ' + dinheiro_(r.valor) + ' para ' + r.para;
+  }
+  aba.getRange(r.linha, REC.situacao, 1, 2).setValues([[situacao, new Date()]]);
+  if (motivo) aba.getRange(r.linha, REC.motivo).setValue(texto_(motivo));
+  return texto;
+}
+
+function lerComprovante_(id) {
+  const { r } = acharRecibo_(id);
+  if (!r.arquivo) throw new Error('Esse recibo não tem arquivo.');
+  let blob;
+  try { blob = DriveApp.getFileById(r.arquivo).getBlob(); }
+  catch (e) { throw new Error('O arquivo do comprovante não está mais no Drive.'); }
+  return { nome: blob.getName(), tipo: blob.getContentType(), base64: Utilities.base64Encode(blob.getBytes()) };
 }
 
 // ---------- histórico: cada mudança feita pelo site vira uma linha na aba "Histórico" ----------
@@ -362,4 +525,6 @@ function testar() {
   const d = listar_();
   Logger.log(d.jogos.length + ' jogos; pessoas: ' + d.pessoas.join(', '));
   Logger.log(JSON.stringify(d.jogos[0]));
+  // pede a permissão do Google Drive (onde ficam os comprovantes) e cria a pasta
+  Logger.log('Pasta dos comprovantes: ' + pastaRecibos_().getUrl());
 }

@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Jogos da Família</title>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎮</text></svg>">
-  <link rel="stylesheet" href="styles.css?v=202612041313">
+  <link rel="stylesheet" href="styles.css?v=202612041348">
 </head>
 <body>
   <header class="topo">
@@ -86,7 +86,15 @@
           </div>
         </div>
         <p class="dica" id="dica-modo"></p>
+        <div id="aviso-confirmar"></div>
         <div id="lista-acertos" class="acertos"></div>
+      </div>
+      <div class="card">
+        <div class="card-topo">
+          <h2>Comprovantes</h2>
+          <p class="dica">Quem pagou manda o comprovante; os jogos só ficam pagos quando quem recebeu confirma.</p>
+        </div>
+        <div id="lista-recibos"></div>
       </div>
     </section>
 
@@ -306,11 +314,81 @@
     </form>
   </dialog>
 
+  <!-- Pagar com Pix + comprovante -->
+  <dialog id="dlg-pagar" class="dlg">
+    <form id="form-pagar" method="dialog">
+      <div class="dlg-topo">
+        <h2 id="pagar-titulo">Pagar</h2>
+        <button type="button" class="btn-x" data-fechar aria-label="Fechar">×</button>
+      </div>
+      <p class="dica" id="pagar-jogos"></p>
+
+      <div class="passo"><span class="passo-n">1</span><strong>Pague pelo app do banco</strong></div>
+      <div id="pagar-pix" class="pagar-pix">
+        <div class="pix-qr" id="pix-qr"></div>
+        <div class="pix-lado">
+          <p class="dica">Aponte a câmera do app do banco para o QR code, ou copie o código abaixo e use <strong>Pix copia e cola</strong>. O valor já vem preenchido.</p>
+          <textarea id="pix-cc" class="pix-cc" readonly rows="4" aria-label="Pix copia e cola"></textarea>
+          <button type="button" class="btn" id="btn-copiar-cc">Copiar Pix copia e cola</button>
+          <p class="dica" id="pix-tipo"></p>
+        </div>
+      </div>
+      <p class="dica" id="pagar-sem-pix" hidden></p>
+
+      <div class="passo"><span class="passo-n">2</span><strong>Anexe o comprovante</strong></div>
+      <label class="drop" id="drop">
+        <input type="file" id="arq-comprovante" accept="application/pdf,image/*" class="sr">
+        <span id="drop-texto">Escolha, arraste ou cole (Ctrl+V) o comprovante do banco: <strong>PDF ou imagem</strong></span>
+      </label>
+      <div id="arq-previa" class="arq-previa" hidden></div>
+      <p class="dica" id="pagar-quem"></p>
+      <p class="erro" id="pagar-erro" role="alert"></p>
+      <div class="dlg-acoes">
+        <span class="esp"></span>
+        <button type="button" class="btn" data-fechar>Cancelar</button>
+        <button type="submit" class="btn btn-primario" id="btn-paguei">Já paguei</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Ver comprovante -->
+  <dialog id="dlg-comprovante" class="dlg dlg-grande">
+    <form method="dialog">
+      <div class="dlg-topo">
+        <h2 id="comp-titulo">Comprovante</h2>
+        <button type="button" class="btn-x" data-fechar aria-label="Fechar">×</button>
+      </div>
+      <div id="comp-corpo" class="comp-corpo"></div>
+    </form>
+  </dialog>
+
+  <!-- Confirmar / não recebi / cancelar -->
+  <dialog id="dlg-pergunta" class="dlg dlg-peq">
+    <form id="form-pergunta" method="dialog">
+      <div class="dlg-topo">
+        <h2 id="perg-titulo"></h2>
+        <button type="button" class="btn-x" data-fechar aria-label="Fechar">×</button>
+      </div>
+      <p id="perg-texto"></p>
+      <label class="campo" id="perg-campo" hidden>
+        <span>O que aconteceu? <em>(opcional)</em></span>
+        <input id="perg-motivo" maxlength="200" placeholder="Ex.: não caiu na conta, valor errado">
+      </label>
+      <div class="dlg-acoes">
+        <span class="esp"></span>
+        <button type="button" class="btn" data-fechar>Voltar</button>
+        <button type="submit" class="btn btn-primario" id="perg-ok"></button>
+      </div>
+    </form>
+  </dialog>
+
   <div id="toast" class="toast" role="status" aria-live="polite"><span id="toast-msg"></span><button id="toast-acao" class="toast-acao" hidden></button></div>
 
   <!-- ?v= muda a cada publicação (node scripts/versao.js) para o navegador não misturar arquivo novo com antigo -->
-  <script src="data/config.js?v=202612041313"></script>
-  <script src="data/dados.js?v=202612041313"></script>
-  <script src="app.js?v=202612041313"></script>
+  <script src="data/config.js?v=202612041348"></script>
+  <script src="data/dados.js?v=202612041348"></script>
+  <script src="vendor/qrcode.js?v=202612041348"></script>
+  <script src="pix.js?v=202612041348"></script>
+  <script src="app.js?v=202612041348"></script>
 </body>
 </html>

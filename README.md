@@ -13,9 +13,13 @@ Site: https://brucebralva.github.io/jogos-familia/
   - O gráfico **Gasto por mês** mostra a parte de cada pessoa em cores. Passar o mouse numa barra mostra o detalhe do mês; passar o mouse (ou clicar) num nome da legenda destaca a pessoa e mostra o total dela.
   - O quadro **Em aberto** leva direto para os acertos.
 - **Acertos**: quem paga quem e quanto.
-  - *Por jogo*: cada um paga o dono da conta, já descontando o que um deve ao outro. No modo edição, o botão **Pago** marca de uma vez todos os jogos daquele acerto.
-  - *Menos transferências*: junta os saldos e chega no menor número de Pix.
-  - **Copiar mensagem** gera um texto pronto para o WhatsApp (com o Pix, se você tiver entrado com a senha).
+  - *Por jogo*: cada um paga o dono da conta, já descontando o que um deve ao outro.
+  - **Pagar com Pix** (pede a senha) mostra o QR code e o *Pix copia e cola* com o valor exato e a chave de quem recebe. O código é montado no próprio navegador (`pix.js`, padrão BR Code do Banco Central; o QR vem de `vendor/qrcode.js`, licença MIT). Nenhum banco ou serviço de fora participa, então o site **não fica sabendo sozinho** que o Pix caiu: por isso existe o comprovante.
+  - Depois de pagar, a pessoa anexa o **comprovante** (PDF ou imagem; foto grande é reduzida antes de enviar) e clica em **Já paguei**. O acerto fica *Aguardando* quem recebe.
+  - Quem recebe escolhe o próprio nome em "Eu sou", confere o extrato e clica em **Recebi ✓** (aí os jogos são marcados como pagos) ou **Não recebi** (o acerto continua em aberto). Quem mandou pode **Cancelar envio** se anexou o arquivo errado. A API só aceita a confirmação de quem está como dono do dinheiro em "Eu sou".
+  - O quadro **Comprovantes** lista os envios com a situação, e **Ver comprovante** abre o arquivo (só com a senha).
+  - *Menos transferências*: junta os saldos e chega no menor número de Pix (sem comprovante: para isso use *Por jogo*).
+  - **Copiar mensagem** gera um texto pronto para o WhatsApp (com a chave e o Pix copia e cola, se você tiver entrado com a senha).
   - O número na aba mostra quantos acertos estão pendentes.
 - **Jogos**: lista com busca, filtros e ordenação. Os botões no topo (Em aberto, Livres, Menos de 1 ano, Divididos) filtram com um clique. Jogos com mais de 1 ano de compra ganham a etiqueta **livre** (regra 3.1). No modo edição:
   - **+ Adicionar jogo** (ou a tecla **N**) abre o formulário.
@@ -44,6 +48,10 @@ O dono da conta ("Na conta de Quem?") já pagou o jogo inteiro, então nunca dev
 
 As abas **Acertos** e **Saldos** da planilha calculam o mesmo que o site.
 
+### Comprovantes
+
+Cada "Já paguei" vira uma linha na aba **Recibos** da planilha (criada sozinha): quem pagou, para quem, valor, jogos, situação (*Aguardando*, *Confirmado*, *Não recebido*, *Cancelado*) e o link do arquivo. Os arquivos ficam na pasta **Comprovantes - Jogos da Família** no Google Drive de quem instalou o Apps Script; o site só os mostra para quem tem a senha. As duas últimas colunas (escondidas) são usadas pelo site: não apague.
+
 ## Editar pelo site (instalar uma vez)
 
 O site fica no GitHub Pages, que não grava nada. Quem grava na planilha é um pequeno **Apps Script** dentro dela.
@@ -65,6 +73,8 @@ Pronto: no site, clique em **Editar** e use a senha.
 
 **Se mudar o `Codigo.gs` depois:** Implantar → Gerenciar implantações → ✎ → Versão: **Nova versão** → Implantar. Assim o URL continua o mesmo.
 
+**Se o Google pedir uma permissão nova** (por exemplo, a do Google Drive para os comprovantes): antes de implantar, escolha a função **testar**, clique em **Executar** e autorize. Se implantar antes, o site para de ler a planilha até a permissão ser dada.
+
 **Segurança:** qualquer pessoa pode *ver* os jogos (o site já é público), mas só quem tem a senha consegue *alterar*. Depois de 10 senhas erradas, o script bloqueia novas tentativas por 10 minutos. As chaves Pix nunca vão para o GitHub: o Apps Script só as entrega a quem mandar a senha certa.
 
 ## Publicar uma mudança no site
@@ -84,6 +94,8 @@ Se o Apps Script estiver fora do ar, o site mostra a última cópia salva em `da
 | Arquivo | O que é |
 |---|---|
 | `index.html`, `styles.css`, `app.js` | O site |
+| `pix.js` | Monta o Pix copia e cola (BR Code) e o QR code |
+| `vendor/qrcode.js` | Gerador de QR code (Kazuhiko Arase, licença MIT) |
 | `apps-script/Codigo.gs` | API que lê e grava na planilha (vai dentro do Google Sheets) |
 | `data/config.js` | Endereço do Apps Script |
 | `data/dados.js` | Cópia dos dados para quando a planilha não responde |

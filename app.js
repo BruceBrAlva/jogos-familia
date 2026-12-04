@@ -28,6 +28,7 @@
   let PESSOAS = SNAP.pessoas.map(p => p.nome);
   let jogos = [];
   let historico = null;          // mudanças registradas pela planilha (null = sem planilha ao vivo)
+  let recibos = null;            // comprovantes de pagamento (null = sem planilha ao vivo)
   let fonte = 'copia';          // 'copia' (data/dados.js) ou 'vivo' (planilha)
   let lidoEm = null;
   let senha = localStorage.getItem('senha') || '';
@@ -42,6 +43,7 @@
     PESSOAS = (d.pessoas || []).map(p => typeof p === 'string' ? p : p.nome);
     jogos = d.jogos.map(j => ({ ...j, pagaram: j.pagaram || [], obs: j.obs || '' }));
     historico = Array.isArray(d.historico) ? d.historico : null;
+    recibos = Array.isArray(d.recibos) ? d.recibos : null;
     calcular();
   }
 
@@ -483,6 +485,9 @@
   }));
 
   let listaAcertos = [];
+  const pendente = (de, para) => recibos && recibos.find(r => r.situacao === 'Aguardando' && r.de === de && r.para === para);
+  const quandoBR = iso => { const d = new Date(iso); return `${dataBR(diaLocal(d)).slice(0, 5)} às ${d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}`; };
+
   function renderAcertos() {
     listaAcertos = modo === 'direto' ? acertosDiretos() : acertosSimplificados();
     if (eu) listaAcertos = listaAcertos.filter(a => a.de === eu || a.para === eu);
@@ -492,8 +497,14 @@
     badge.hidden = !pend; badge.textContent = pend;
     badge.title = `${pend} acerto(s) pendente(s)`;
     $('#dica-modo').textContent = modo === 'direto'
-      ? 'Cada um paga direto para o dono da conta de cada jogo, com o que um deve ao outro já descontado.' + (podeEditar() ? ' Quando o Pix cair, clique em "Pago" e os jogos são marcados na planilha.' : '')
-      : 'Junta todos os saldos e chega no menor número de Pix. Para marcar como pago, use o modo "Por jogo" ou a aba Jogos.';
+      ? 'Cada um paga direto para o dono da conta de cada jogo, com o que um deve ao outro já descontado. Em "Pagar com Pix" sai o QR code com o valor certo; depois de pagar, anexe o comprovante e quem recebeu confirma.'
+      : 'Junta todos os saldos e chega no menor número de Pix. Para pagar com comprovante, use o modo "Por jogo".';
+    // quem escolheu "Eu sou" vê no topo o que tem para confirmar
+    const meus = eu && recibos ? recibos.filter(r => r.situacao === 'Aguardando' && r.para === eu) : [];
+    $('#aviso-confirmar').innerHTML = meus.length ? `<div class="aviso-conf">
+        <strong>${meus.length === 1 ? 'Você tem 1 pagamento para confirmar' : `Você tem ${meus.length} pagamentos para confirmar`}</strong>
+        <span>Confira no extrato do banco se o dinheiro caiu e clique em <em>Recebi</em>. Os jogos só ficam pagos depois disso.</span>
+      </div>` : '';
     if (!listaAcertos.length) {
       $('#lista-acertos').innerHTML = `<p class="vazio">${eu ? `${esc(eu)} não deve nada nem tem nada a receber.` : 'Nada em aberto: todos os jogos estão pagos.'}</p>`;
       return;
@@ -506,16 +517,35 @@
             ${a.contra.map(j => `<li>− <span>${esc(j.nome)}</span> (na conta de ${esc(a.de)}) · ${mesAno(j.data)} · ${R$(j.cota)}</li>`).join('')}
           </ul>
         </details>` : '';
-      const btn = a.jogos && podeEditar() ? `<button class="btn btn-ok" data-acerto="${i}">Pago</button>` : '';
+      const rec = a.jogos && pendente(a.de, a.para);
+      const btn = a.jogos && API && !rec ? `<button class="btn btn-primario btn-pagar" data-pagar="${i}">Pagar com Pix</button>` : '';
       const ch = chavePix(a.para);
-      const btnPix = ch ? `<button class="btn-pix" data-copiar="${esc(ch)}" title="${esc(ch)}">Copiar Pix de ${esc(a.para)}</button>` : '';
+      const btnPix = ch ? `<button class="btn-pix" data-copiar="${esc(ch)}" title="${esc(ch)}">Copiar chave de ${esc(a.para)}</button>` : '';
       const btnMsg = `<button class="btn-pix" data-msg="${i}" title="Texto pronto para mandar no WhatsApp">Copiar mensagem</button>`;
       return `<div class="acerto ${eu && (a.de === eu || a.para === eu) ? 'meu' : ''}">
         <div class="acerto-linha">
           <div><span class="quem">${esc(a.de)}</span><span class="seta">paga para</span><span class="quem">${esc(a.para)}</span></div>
           <div class="acerto-linha"><span class="valor">${R$(a.valor)}</span>${btnMsg}${btnPix}${btn}</div>
-        </div>${det}</div>`;
+        </div>${rec ? reciboStatus(rec) : ''}${det}</div>`;
     }).join('');
+  }
+
+  // faixa "comprovante enviado, aguardando confirmação" (no acerto e na lista de comprovantes)
+  function acoesRecibo(r) {
+    const acoes = [`<button class="btn-pix" data-comprovante="${esc(r.id)}">Ver comprovante</button>`];
+    if (eu === r.para) acoes.push(`<button class="btn btn-ok" data-responder="confirmar" data-id="${esc(r.id)}">Recebi ✓</button>`,
+      `<button class="btn btn-perigo btn-peq" data-responder="recusar" data-id="${esc(r.id)}">Não recebi</button>`);
+    else if (eu === r.de) acoes.push(`<button class="btn-pix" data-responder="cancelar" data-id="${esc(r.id)}">Cancelar envio</button>`);
+    return acoes.join('');
+  }
+
+  function reciboStatus(r) {
+    const falta = eu === r.para ? 'Falta você confirmar.' : `Falta ${esc(r.para)} confirmar${eu ? '' : ` (escolhendo "Eu sou: ${esc(r.para)}")`}.`;
+    return `<div class="rec-status">
+      <span class="sit sit-aguardando">Aguardando ${esc(r.para)}</span>
+      <span class="rec-txt">${esc(r.de)} mandou o comprovante de ${R$(r.valor)} em ${quandoBR(r.criado)}. ${falta}</span>
+      <span class="rec-acoes">${acoesRecibo(r)}</span>
+    </div>`;
   }
 
   function mensagem(a) {
@@ -525,9 +555,26 @@
       for (const j of a.contra) linhas.push(`• menos ${j.nome} (${mesAno(j.data)}), que ${a.para} te deve: -${R$(j.cota)}`);
     } else linhas.push('(acerto geral, juntando todos os saldos)');
     const ch = chavePix(a.para);
-    if (ch) linhas.push(`Pix de ${a.para}: ${ch}`);
+    if (ch) {
+      linhas.push(`Pix de ${a.para}: ${ch}`);
+      const cc = copiaECola(a);
+      if (cc) linhas.push('', 'Pix copia e cola (o valor já vem preenchido):', cc);
+    }
+    if (a.jogos) linhas.push('', 'Depois de pagar, mande o comprovante pelo site (Acertos → Pagar com Pix).');
     return linhas.join('\n');
   }
+
+  function copiaECola(a) {
+    const ch = chavePix(a.para);
+    if (!ch || !window.PixBR) return '';
+    try {
+      const { chave } = PixBR.normalizarChave(ch);
+      return PixBR.copiaECola({ chave, nome: a.para, valor: r2(a.valor), txid: PixBR.codigo(a.de, a.para), info: 'Jogos da Familia' });
+    } catch { return ''; }
+  }
+
+  // ações que precisam da senha: pede a senha antes, se for o caso
+  const comSenha = fn => { if (podeEditar()) fn(); else pedirSenha(fn); };
 
   $('#lista-acertos').addEventListener('click', e => {
     const m = e.target.closest('[data-msg]');
@@ -536,10 +583,215 @@
       copiar(mensagem(a), chavePix(a.para) ? 'Mensagem copiada, com o Pix.' : 'Mensagem copiada. Entre com a senha para incluir o Pix.');
       return;
     }
-    const b = e.target.closest('[data-acerto]'); if (!b) return;
-    const a = listaAcertos[+b.dataset.acerto];
-    const itens = [...a.jogos.map(j => ({ jogo: j, pessoa: a.de, pago: true })), ...a.contra.map(j => ({ jogo: j, pessoa: a.para, pago: true }))];
-    marcarPagamento(itens, `${a.de} → ${a.para}: ${R$(a.valor)} marcado como pago em ${itens.length} jogo(s).`);
+    const b = e.target.closest('[data-pagar]'); if (!b) return;
+    const a = listaAcertos[+b.dataset.pagar];
+    comSenha(() => abrirPagar(a));
+  });
+
+  // ---------- pagar com Pix + comprovante ----------
+  const TIPOS_ARQ = ['application/pdf', 'image/jpeg', 'image/png', 'image/webp', 'image/heic', 'image/heif'];
+  const MAX_ARQ = 10 * 1024 * 1024;
+  const tamanho = b => b > 1e6 ? (b / 1048576).toFixed(1).replace('.', ',') + ' MB' : Math.max(1, Math.round(b / 1024)) + ' KB';
+  const dlgPagar = $('#dlg-pagar');
+
+  async function abrirPagar(a) {
+    if (!pix) await carregarPix();
+    const d = dlgPagar;
+    d._a = a; d._txid = PixBR.codigo(a.de, a.para); d._arq = null;
+    $('#pagar-titulo').textContent = `${a.de} paga ${R$(a.valor)} para ${a.para}`;
+    $('#pagar-jogos').textContent = a.jogos.map(j => j.nome).join(', ') + (a.contra.length ? ` (já descontado o que ${a.para} deve: ${a.contra.map(j => j.nome).join(', ')})` : '');
+    const ch = chavePix(a.para), cc = copiaECola(a);
+    $('#pagar-pix').hidden = !cc;
+    $('#pagar-sem-pix').hidden = !!cc;
+    if (cc) {
+      $('#pix-qr').innerHTML = PixBR.qrSVG(cc);
+      $('#pix-cc').value = cc;
+      const { tipo } = PixBR.normalizarChave(ch);
+      $('#pix-tipo').innerHTML = `Vai para a chave de <strong>${esc(a.para)}</strong> (${esc(tipo)}: ${esc(ch)}). Antes de confirmar no banco, veja se o nome que aparece é o de ${esc(a.para)}.`;
+    } else {
+      $('#pagar-sem-pix').textContent = `${a.para} não tem chave Pix no quadro "Pix" da planilha. Pague como vocês combinarem e anexe o comprovante.`;
+    }
+    $('#pagar-quem').textContent = !eu ? '' : eu === a.de ? '' : `Você está como ${eu} em "Eu sou". O comprovante fica registrado como enviado por ${eu}.`;
+    mostrarArquivo(null);
+    $('#pagar-erro').textContent = '';
+    d.showModal();
+  }
+
+  $('#btn-copiar-cc').addEventListener('click', () => copiar($('#pix-cc').value, 'Pix copia e cola copiado. Cole no app do banco.'));
+
+  function mostrarArquivo(arq) {
+    dlgPagar._arq = arq;
+    const p = $('#arq-previa');
+    if (p._url) URL.revokeObjectURL(p._url);
+    p._url = null;
+    p.hidden = !arq;
+    $('#drop').classList.toggle('tem', !!arq);
+    $('#drop-texto').innerHTML = arq ? 'Trocar o comprovante' : 'Escolha, arraste ou cole (Ctrl+V) o comprovante do banco: <strong>PDF ou imagem</strong>';
+    if (!arq) { p.innerHTML = ''; return; }
+    const img = arq.tipo.startsWith('image/') && !/hei[cf]/.test(arq.tipo);
+    if (img) p._url = URL.createObjectURL(arq.blob);
+    p.innerHTML = `${img ? `<img src="${p._url}" alt="">` : '<span class="arq-icone">PDF</span>'}<span><strong>${esc(arq.nome)}</strong><br><span class="dica">${tamanho(arq.blob.size)}</span></span>`;
+  }
+
+  // imagem grande vira JPEG menor (comprovante é texto: 2000 px sobra)
+  async function reduzir(f) {
+    const img = await createImageBitmap(f);
+    const esc2 = Math.min(1, 2000 / Math.max(img.width, img.height));
+    if (esc2 === 1 && f.size < 1.5e6) return null;
+    const c = document.createElement('canvas');
+    c.width = Math.round(img.width * esc2); c.height = Math.round(img.height * esc2);
+    const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0, c.width, c.height);
+    return await new Promise(ok => c.toBlob(ok, 'image/jpeg', 0.85));
+  }
+
+  async function escolherArquivo(f) {
+    $('#pagar-erro').textContent = '';
+    if (!f) return;
+    let tipo = (f.type || '').toLowerCase();
+    if (!tipo && /\.pdf$/i.test(f.name)) tipo = 'application/pdf';
+    if (!tipo && /\.hei[cf]$/i.test(f.name)) tipo = 'image/heic';
+    if (tipo === 'image/jpg') tipo = 'image/jpeg';
+    if (!TIPOS_ARQ.includes(tipo)) { $('#pagar-erro').textContent = 'Use PDF ou imagem (JPG, PNG).'; return; }
+    let blob = f;
+    if (tipo.startsWith('image/')) {
+      try { const menor = await reduzir(f); if (menor) { blob = menor; tipo = 'image/jpeg'; } } catch { /* o navegador não abre esse formato: manda como veio */ }
+    }
+    if (blob.size > MAX_ARQ) { $('#pagar-erro').textContent = `O arquivo tem ${tamanho(blob.size)}; o máximo é 10 MB.`; return; }
+    const nome = (f.name && f.name !== 'image.png' ? f.name : 'comprovante') .replace(/\.[^.]+$/, '') + (tipo === 'application/pdf' ? '.pdf' : tipo === 'image/jpeg' ? '.jpg' : '.' + tipo.split('/')[1]);
+    mostrarArquivo({ nome, tipo, blob });
+  }
+
+  $('#arq-comprovante').addEventListener('change', e => { escolherArquivo(e.target.files[0]); e.target.value = ''; });
+  const drop = $('#drop');
+  ['dragenter', 'dragover'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add('sobre'); }));
+  ['dragleave', 'drop'].forEach(ev => drop.addEventListener(ev, () => drop.classList.remove('sobre')));
+  drop.addEventListener('drop', e => { e.preventDefault(); escolherArquivo(e.dataTransfer.files[0]); });
+  document.addEventListener('paste', e => {
+    if (!dlgPagar.open) return;
+    const f = [...(e.clipboardData && e.clipboardData.files || [])][0];
+    if (f) { e.preventDefault(); escolherArquivo(f); }
+  });
+
+  const paraBase64 = blob => new Promise((ok, erro) => {
+    const r = new FileReader();
+    r.onload = () => ok(String(r.result).split(',')[1] || '');
+    r.onerror = () => erro(r.error || new Error('Não consegui ler o arquivo'));
+    r.readAsDataURL(blob);
+  });
+
+  // manda direto (fora do "salvar") para mostrar o erro dentro da janela
+  async function enviar(payload) {
+    salvando++; renderStatus();
+    const p = fila.then(() => chamar(payload));
+    fila = p.catch(() => {});
+    try {
+      const r = await p;
+      lidoEm = new Date(); definirDados(r.dados);
+      return r;
+    } catch (e) {
+      if (/senha/i.test(e.message)) { senha = ''; pix = null; localStorage.removeItem('senha'); }
+      throw e;
+    } finally { salvando--; renderTudo(); }
+  }
+
+  $('#form-pagar').addEventListener('submit', async e => {
+    e.preventDefault();
+    const d = dlgPagar, a = d._a, arq = d._arq, btn = $('#btn-paguei');
+    if (!arq) { $('#pagar-erro').textContent = 'Anexe o comprovante do banco (PDF ou imagem) para registrar o pagamento.'; return; }
+    if (!eu) { $('#pagar-erro').textContent = 'Escolha quem você é em "Eu sou", no topo do site.'; return; }
+    btn.disabled = true; btn.textContent = 'Enviando…';
+    try {
+      const itens = [...a.jogos.map(j => ({ ...ref(j), pessoa: a.de })), ...a.contra.map(j => ({ ...ref(j), pessoa: a.para }))];
+      const base64 = await paraBase64(arq.blob);
+      await enviar({ acao: 'recibo', de: a.de, para: a.para, valor: r2(a.valor), itens, txid: d._txid, arquivo: { nome: arq.nome, tipo: arq.tipo, base64 } });
+      d.close(); mostrarArquivo(null);
+      toast(`Comprovante enviado. Agora ${a.para} confere e confirma.`);
+    } catch (err) {
+      $('#pagar-erro').textContent = 'Não enviou: ' + err.message;
+    } finally { btn.disabled = false; btn.textContent = 'Já paguei'; }
+  });
+
+  // ---------- comprovantes ----------
+  const SIT_CLASSE = { 'Aguardando': 'aguardando', 'Confirmado': 'confirmado', 'Não recebido': 'recusado', 'Cancelado': 'cancelado' };
+  let recTodos = false;
+
+  function renderRecibos() {
+    const el = $('#lista-recibos');
+    if (!recibos) { el.innerHTML = `<p class="vazio">${API ? 'Carregando…' : 'Os comprovantes aparecem quando o site está ligado à planilha.'}</p>`; return; }
+    let lista = eu ? recibos.filter(r => r.de === eu || r.para === eu) : recibos;
+    if (!lista.length) { el.innerHTML = `<p class="vazio">Nenhum comprovante ${eu ? `de ou para ${esc(eu)} ` : ''}ainda. Eles aparecem aqui quando alguém usa "Pagar com Pix" num acerto.</p>`; return; }
+    const LIMITE = 10, total = lista.length;
+    if (!recTodos) lista = lista.slice(0, LIMITE);
+    el.innerHTML = '<ul class="rec-lista">' + lista.map(r => {
+      const resp = r.respondido ? ` · ${r.situacao === 'Confirmado' ? 'confirmado' : r.situacao === 'Cancelado' ? 'cancelado' : 'respondido'} ${quandoBR(r.respondido)}` : '';
+      return `<li class="${eu && (r.de === eu || r.para === eu) ? 'meu' : ''}">
+        <div class="rec-topo">
+          <span><span class="ponto" style="--c:${cor(r.de)}"></span><strong>${esc(r.de)}</strong> <span class="seta">→</span> <span class="ponto" style="--c:${cor(r.para)}"></span><strong>${esc(r.para)}</strong></span>
+          <span class="valor">${R$(r.valor)}</span>
+          <span class="sit sit-${SIT_CLASSE[r.situacao] || 'cancelado'}">${esc(r.situacao === 'Aguardando' ? `Aguardando ${r.para}` : r.situacao)}</span>
+        </div>
+        <div class="rec-info">${esc(r.jogos)}<br>enviado ${quandoBR(r.criado)}${resp}${r.motivo ? ` · “${esc(r.motivo)}”` : ''}</div>
+        <div class="rec-acoes">${r.situacao === 'Aguardando' ? acoesRecibo(r) : `<button class="btn-pix" data-comprovante="${esc(r.id)}">Ver comprovante</button>`}</div>
+      </li>`;
+    }).join('') + '</ul>'
+      + (total > LIMITE ? `<button class="btn" id="btn-rec-mais">${recTodos ? 'Mostrar menos' : `Mostrar todos (${total})`}</button>` : '');
+  }
+
+  document.addEventListener('click', e => {
+    if (e.target.closest('#btn-rec-mais')) { recTodos = !recTodos; renderRecibos(); return; }
+    const v = e.target.closest('[data-comprovante]');
+    if (v) { comSenha(() => verComprovante(v.dataset.comprovante)); return; }
+    const b = e.target.closest('[data-responder]');
+    if (b) comSenha(() => responder(b.dataset.responder, b.dataset.id));
+  });
+
+  async function verComprovante(id) {
+    const r = recibos && recibos.find(x => x.id === id);
+    const d = $('#dlg-comprovante'), corpo = $('#comp-corpo');
+    $('#comp-titulo').textContent = r ? `${r.de} → ${r.para}: ${R$(r.valor)}` : 'Comprovante';
+    if (corpo._url) URL.revokeObjectURL(corpo._url);
+    corpo.innerHTML = '<p class="dica">Buscando o comprovante…</p>';
+    d.showModal();
+    try {
+      const { arquivo } = await chamar({ acao: 'comprovante', id });
+      const bytes = Uint8Array.from(atob(arquivo.base64), c => c.charCodeAt(0));
+      const url = corpo._url = URL.createObjectURL(new Blob([bytes], { type: arquivo.tipo }));
+      const img = arquivo.tipo.startsWith('image/') && !/hei[cf]/.test(arquivo.tipo);
+      corpo.innerHTML = (img ? `<img src="${url}" alt="Comprovante">`
+        : arquivo.tipo === 'application/pdf' ? `<iframe src="${url}" title="Comprovante"></iframe>`
+          : '<p class="dica">Este navegador não mostra esse tipo de imagem. Baixe para ver.</p>')
+        + `<div class="dlg-acoes"><span class="dica">${esc(arquivo.nome)}</span><span class="esp"></span><a class="btn" href="${url}" download="${esc(arquivo.nome)}">Baixar</a></div>`;
+    } catch (err) {
+      corpo.innerHTML = `<p class="erro">Não consegui abrir: ${esc(err.message)}</p>`;
+    }
+  }
+
+  function responder(acao, id) {
+    const r = recibos && recibos.find(x => x.id === id);
+    if (!r) return;
+    const t = {
+      confirmar: [`Recebeu ${R$(r.valor)} de ${r.de}?`, `Confira no extrato do banco. Ao confirmar, ${r.de} fica como pago em: ${r.jogos}.`, 'Sim, recebi'],
+      recusar: ['O dinheiro não caiu?', `${r.de} vai ver no site que você não recebeu, e o acerto continua em aberto.`, 'Não recebi'],
+      cancelar: ['Cancelar o envio?', `O comprovante de ${R$(r.valor)} para ${r.para} sai da espera e o acerto continua em aberto. Use se mandou o arquivo errado.`, 'Cancelar envio'],
+    }[acao];
+    const d = $('#dlg-pergunta');
+    $('#perg-titulo').textContent = t[0];
+    $('#perg-texto').textContent = t[1];
+    $('#perg-ok').textContent = t[2];
+    $('#perg-ok').className = 'btn ' + (acao === 'confirmar' ? 'btn-primario' : 'btn-perigo');
+    $('#perg-campo').hidden = acao !== 'recusar';
+    $('#perg-motivo').value = '';
+    d._fn = () => {
+      const msg = { confirmar: `Confirmado. ${r.de} ficou como pago nos jogos.`, recusar: `Registrado: ${r.de} vai ver que não caiu.`, cancelar: 'Envio cancelado.' }[acao];
+      const extra = acao === 'recusar' ? { motivo: $('#perg-motivo').value.trim() } : {};
+      salvar({ acao, id, ...extra }, () => { r.situacao = acao === 'confirmar' ? 'Confirmado' : acao === 'recusar' ? 'Não recebido' : 'Cancelado'; r.respondido = new Date().toISOString(); }, msg);
+    };
+    d.showModal();
+  }
+  $('#form-pergunta').addEventListener('submit', e => {
+    e.preventDefault();
+    const d = $('#dlg-pergunta'); d.close();
+    if (d._fn) d._fn();
   });
 
   // ---------- jogos ----------
@@ -786,7 +1038,7 @@
       + (corr.length ? `<details class="grupo"><summary>Correções feitas na planilha em 28/11/2026 (${corr.length})</summary><ol>${corr.map(c => `<li>${esc(c.texto)}</li>`).join('')}</ol></details>` : '');
   }
 
-  function renderTudo() { renderSeletores(); renderStatus(); renderResumo(); renderPix(); renderAcertos(); renderJogos(); renderHistorico(); renderCorrecoes(); }
+  function renderTudo() { renderSeletores(); renderStatus(); renderResumo(); renderPix(); renderAcertos(); renderJogos(); renderRecibos(); renderHistorico(); renderCorrecoes(); }
 
   // ---------- início ----------
   definirDados(SNAP);
