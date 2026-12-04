@@ -32,6 +32,10 @@
   let fonte = 'copia';          // 'copia' (data/dados.js) ou 'vivo' (planilha)
   let lidoEm = null;
   let senha = localStorage.getItem('senha') || '';
+  let editor = localStorage.getItem('editor') || '';   // de quem é a senha (Bruce, João ou Lukka)
+  // senha antiga da família (de antes dos editores): esquece
+  if (senha && !editor) { senha = ''; localStorage.removeItem('senha'); }
+  let EDITORES = ['Bruce', 'João', 'Lukka'];          // a lista certa vem da planilha
   let eu = localStorage.getItem('eu') || '';
   let modo = 'direto';
   let ord = { campo: 'data', dir: -1 };
@@ -39,13 +43,17 @@
   let versao = null;             // "sinal" de mudança da planilha (ver vigiar())
   let escritas = 0;              // quantas vezes este navegador gravou na planilha
 
-  const podeEditar = () => !!API && !!senha && fonte === 'vivo';
+  const podeEditar = () => !!API && !!senha && !!editor && fonte === 'vivo';
+  function esquecerSenha() { senha = ''; editor = ''; localStorage.removeItem('senha'); localStorage.removeItem('editor'); }
+  const juntar = (l, e = 'e') => l.length > 1 ? l.slice(0, -1).join(', ') + ' ' + e + ' ' + l[l.length - 1] : (l[0] || '');
 
   function definirDados(d) {
     PESSOAS = (d.pessoas || []).map(p => typeof p === 'string' ? p : p.nome);
     jogos = d.jogos.map(j => ({ ...j, pagaram: j.pagaram || [], obs: j.obs || '' }));
     historico = Array.isArray(d.historico) ? d.historico : null;
     recibos = Array.isArray(d.recibos) ? d.recibos : null;
+    if (Array.isArray(d.editores) && d.editores.length) EDITORES = d.editores;
+    document.querySelectorAll('.nomes-editores').forEach(el => { el.textContent = juntar(EDITORES); });
     if (d.versao) versao = d.versao;
     calcular();
   }
@@ -122,21 +130,21 @@
       toast('Não consegui ler a planilha agora. Mostrando a última cópia salva.');
     }
     renderTudo();
-    if (podeEditar() && !pix) carregarPix();
+    if (fonte === 'vivo' && !pix) carregarPix();
   }
 
-  // ---------- chaves Pix (só com a senha, porque o site é público) ----------
+  // ---------- chaves Pix (abertas: qualquer um pode pagar pelo site) ----------
   let pix = null;               // [{pessoa, chave}] depois de entrar
   let pixCarregando = false;
   const chavePix = p => pix && (pix.find(x => x.pessoa === p) || {}).chave;
 
   async function carregarPix() {
-    if (!podeEditar() || pixCarregando) return;
+    if (!API || pixCarregando) return;
     pixCarregando = true; renderPix();
     try { pix = (await chamar({ acao: 'pix' })).pix || []; }
     catch (e) {
       pix = null;
-      if (/senha/i.test(e.message)) { senha = ''; localStorage.removeItem('senha'); }
+      if (/senha/i.test(e.message)) esquecerSenha();
       toast('Não consegui ler as chaves Pix: ' + e.message);
     }
     pixCarregando = false;
@@ -147,10 +155,10 @@
     const card = $('#card-pix');
     card.hidden = !API;
     if (!API) return;
-    card.classList.toggle('trancado', !(podeEditar() && pix));
+    card.classList.toggle('trancado', !pix);
     if (pixCarregando) { $('#lista-pix').innerHTML = '<p class="dica">Carregando…</p>'; return; }
-    if (!podeEditar() || !pix) {
-      $('#lista-pix').innerHTML = '<p class="dica">As chaves ficam protegidas pela senha da família.</p><button class="btn" id="btn-ver-pix">Ver chaves Pix</button>';
+    if (!pix) {
+      $('#lista-pix').innerHTML = '<p class="dica">Não consegui ler as chaves agora.</p><button class="btn" id="btn-ver-pix">Tentar de novo</button>';
       return;
     }
     $('#lista-pix').innerHTML = pix.length
@@ -170,7 +178,7 @@
   document.addEventListener('click', e => {
     const c = e.target.closest('[data-copiar]');
     if (c) { copiar(c.dataset.copiar, 'Chave Pix copiada.'); return; }
-    if (e.target.closest('#btn-ver-pix')) { if (podeEditar()) carregarPix(); else pedirSenha(); }
+    if (e.target.closest('#btn-ver-pix')) carregarPix();
   });
 
   // Aplica a mudança na tela na hora e manda para a planilha (em fila, na ordem)
@@ -184,7 +192,7 @@
         definirDados(r.dados);
         if (msg) toast(msg, desfazer ? { texto: 'Desfazer', fn: desfazer } : null);
       } catch (e) {
-        if (/senha/i.test(e.message)) { senha = ''; pix = null; localStorage.removeItem('senha'); }
+        if (/senha/i.test(e.message)) esquecerSenha();
         toast('Não salvou: ' + e.message);
         await carregar();
       } finally {
@@ -259,7 +267,8 @@
     else if (fonte === 'vivo') { st.className = 'status vivo'; st.textContent = 'Ao vivo'; st.title = 'Lido da planilha às ' + lidoEm.toLocaleTimeString('pt-BR'); }
     else { st.className = 'status'; st.textContent = API ? 'Carregando…' : 'Cópia salva'; st.title = ''; }
     const b = $('#btn-editar');
-    b.textContent = podeEditar() ? 'Sair da edição' : 'Editar';
+    b.textContent = podeEditar() ? `Sair (${editor})` : 'Editar';
+    b.title = podeEditar() ? `Editando como ${editor}` : 'Entrar com a senha de editor';
     b.classList.toggle('btn-primario', !podeEditar());
     document.body.classList.toggle('editando', podeEditar());
     $('#rodape').innerHTML = fonte === 'vivo'
@@ -268,7 +277,7 @@
   }
 
   $('#btn-editar').addEventListener('click', () => {
-    if (podeEditar()) { senha = ''; pix = null; localStorage.removeItem('senha'); renderTudo(); toast('Você saiu da edição.'); return; }
+    if (podeEditar()) { esquecerSenha(); renderTudo(); toast('Você saiu da edição.'); return; }
     pedirSenha();
   });
 
@@ -289,15 +298,16 @@
     const btn = f.querySelector('[type=submit]'); btn.disabled = true;
     try {
       senha = s;
-      await chamar({ acao: 'verificar' });
-      localStorage.setItem('senha', s);
+      const r = await chamar({ acao: 'verificar' });
+      if (!r.editor) throw new Error('Senha errada.');
+      editor = r.editor;
+      localStorage.setItem('senha', s); localStorage.setItem('editor', editor);
       $('#dlg-senha').close();
       renderTudo();
-      toast('Pronto, você pode editar.');
-      carregarPix();
+      toast(`Pronto, ${editor}: você pode editar.`);
       const depois = $('#dlg-senha')._depois; if (depois) depois();
     } catch (err) {
-      senha = '';
+      esquecerSenha();
       $('#senha-erro').textContent = err.message;
     } finally { btn.disabled = false; }
   });
@@ -496,13 +506,12 @@
   let listaAcertos = [];
   // comprovante aguardando quem recebeu, ou force pay aguardando aprovação
   const pendente = (de, para) => recibos && recibos.find(r => r.situacao.startsWith('Aguardando') && r.de === de && r.para === para);
-  // FORCE PAY: pago sem comprovante; vale com 2 aprovações (não contam quem pediu nem quem deve)
-  const APROVACOES_FORCE = 2;
+  // FORCE PAY: pago sem comprovante; só vale quando TODOS os editores aprovam (quem pede já conta)
   const ehForce = r => r.tipo === 'FORCE PAY';
-  const aprovou = r => (r.aprovacoes || []).includes(eu);
-  const podeAprovar = r => !!eu && eu !== r.pedido && eu !== r.de && !aprovou(r);
-  // quem ainda pode aprovar/recusar (usado quando "Eu sou" está em "Todo mundo": o site pergunta na hora)
-  const quemPode = (r, acao) => PESSOAS.filter(p => p !== r.pedido && !(r.aprovacoes || []).includes(p) && (acao !== 'aprovar' || p !== r.de));
+  const aprovacoesDe = r => { const l = [...(r.aprovacoes || [])]; if (EDITORES.includes(r.pedido) && !l.includes(r.pedido)) l.unshift(r.pedido); return l; };
+  const faltamForce = r => EDITORES.filter(p => !aprovacoesDe(r).includes(p));
+  const aprovou = r => !!editor && aprovacoesDe(r).includes(editor);
+  const podeAprovar = r => podeEditar() && editor !== r.de && !aprovou(r);
   const quandoBR = iso => { const d = new Date(iso); return `${dataBR(diaLocal(d)).slice(0, 5)} às ${d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}`; };
 
   function renderAcertos() {
@@ -514,14 +523,15 @@
     badge.hidden = !pend; badge.textContent = pend;
     badge.title = `${pend} acerto(s) pendente(s)`;
     $('#dica-modo').textContent = modo === 'direto'
-      ? 'Cada um paga direto para o dono da conta de cada jogo, com o que um deve ao outro já descontado. Em "Pagar com Pix" sai o QR code com o valor certo; depois de pagar, anexe o comprovante e quem recebeu confirma.'
+      ? 'Cada um paga direto para o dono da conta de cada jogo, com o que um deve ao outro já descontado. Em "Pagar com Pix" sai o QR code com o valor certo; depois de pagar, anexe o comprovante e um editor confere e confirma.'
       : 'Junta todos os saldos e chega no menor número de Pix. Para pagar com comprovante, use o modo "Por jogo".';
     // quem escolheu "Eu sou" vê no topo o que tem para confirmar
-    const meus = eu && recibos ? recibos.filter(r => r.situacao === 'Aguardando' && r.para === eu) : [];
-    const aprovar = eu && recibos ? recibos.filter(r => ehForce(r) && r.situacao === 'Aguardando aprovação' && podeAprovar(r)) : [];
+    // editor vê no topo o que tem para conferir (comprovantes que não são dele e force pays sem a sua aprovação)
+    const meus = podeEditar() && recibos ? recibos.filter(r => r.situacao === 'Aguardando' && r.de !== editor) : [];
+    const aprovar = podeEditar() && recibos ? recibos.filter(r => ehForce(r) && r.situacao === 'Aguardando aprovação' && podeAprovar(r)) : [];
     $('#aviso-confirmar').innerHTML = (meus.length ? `<div class="aviso-conf">
-        <strong>${meus.length === 1 ? 'Você tem 1 pagamento para confirmar' : `Você tem ${meus.length} pagamentos para confirmar`}</strong>
-        <span>Confira no extrato do banco se o dinheiro caiu e clique em <em>Recebi</em>. Os jogos só ficam pagos depois disso.</span>
+        <strong>${meus.length === 1 ? 'Tem 1 comprovante para conferir' : `Tem ${meus.length} comprovantes para conferir`}</strong>
+        <span>Veja se o dinheiro caiu na conta de quem recebeu e clique em <em>Recebi</em>. Os jogos só ficam pagos depois disso.</span>
       </div>` : '') + (aprovar.length ? `<div class="aviso-conf aviso-force">
         <strong>${aprovar.length === 1 ? 'Tem 1 force pay esperando a sua aprovação' : `Tem ${aprovar.length} force pays esperando a sua aprovação`}</strong>
         <span>Alguém pediu para marcar um acerto como pago sem comprovante. Só aprove se você sabe que o pagamento aconteceu.</span>
@@ -544,7 +554,7 @@
       const btnPix = ch ? `<button class="btn-pix" data-copiar="${esc(ch)}" title="${esc(ch)}">Copiar chave de ${esc(a.para)}</button>` : '';
       const btnMsg = `<button class="btn-pix" data-msg="${i}" title="Texto pronto para mandar no WhatsApp">Copiar mensagem</button>`;
       // opção de admin: só aparece no modo edição
-      const btnForce = a.jogos && podeEditar() && !rec ? `<button class="btn-pix btn-force" data-forcar="${i}" title="Marcar como pago sem comprovante (precisa de ${APROVACOES_FORCE} aprovações)">Force pay</button>` : '';
+      const btnForce = a.jogos && podeEditar() && !rec && !EDITORES.includes(a.de) ? `<button class="btn-pix btn-force" data-forcar="${i}" title="Marcar como pago sem comprovante (precisa da aprovação de ${juntar(EDITORES)})">Force pay</button>` : '';
       return `<div class="acerto ${eu && (a.de === eu || a.para === eu) ? 'meu' : ''}">
         <div class="acerto-linha">
           <div><span class="quem">${esc(a.de)}</span><span class="seta">paga para</span><span class="quem">${esc(a.para)}</span></div>
@@ -556,36 +566,35 @@
   // faixa "comprovante enviado, aguardando confirmação" (no acerto e na lista de comprovantes)
   function acoesRecibo(r) {
     if (ehForce(r)) {
+      if (!podeEditar()) return '';
       const a = [];
-      if (!eu) {
-        if (quemPode(r, 'aprovar').length) a.push(`<button class="btn btn-ok" data-responder="aprovar" data-id="${esc(r.id)}">Aprovar</button>`);
-        a.push(`<button class="btn btn-perigo btn-peq" data-responder="recusar" data-id="${esc(r.id)}">Recusar</button>`);
-        return a.join('');
-      }
       if (podeAprovar(r)) a.push(`<button class="btn btn-ok" data-responder="aprovar" data-id="${esc(r.id)}">Aprovar</button>`);
-      if (eu && eu !== r.pedido && !aprovou(r)) a.push(`<button class="btn btn-perigo btn-peq" data-responder="recusar" data-id="${esc(r.id)}">Recusar</button>`);
-      if (eu === r.pedido) a.push(`<button class="btn-pix" data-responder="cancelar" data-id="${esc(r.id)}">Cancelar pedido</button>`);
+      if (editor !== r.pedido && !aprovou(r)) a.push(`<button class="btn btn-perigo btn-peq" data-responder="recusar" data-id="${esc(r.id)}">Recusar</button>`);
+      if (editor === r.pedido) a.push(`<button class="btn-pix" data-responder="cancelar" data-id="${esc(r.id)}">Cancelar pedido</button>`);
       return a.join('');
     }
+    // comprovante: qualquer editor confere (menos quem pagou); quem pagou pode cancelar o envio
     const acoes = [`<button class="btn-pix" data-comprovante="${esc(r.id)}">Ver comprovante</button>`];
-    if (eu === r.para) acoes.push(`<button class="btn btn-ok" data-responder="confirmar" data-id="${esc(r.id)}">Recebi ✓</button>`,
+    if (podeEditar() && editor !== r.de) acoes.push(`<button class="btn btn-ok" data-responder="confirmar" data-id="${esc(r.id)}">Recebi ✓</button>`,
       `<button class="btn btn-perigo btn-peq" data-responder="recusar" data-id="${esc(r.id)}">Não recebi</button>`);
-    else if (eu === r.de) acoes.push(`<button class="btn-pix" data-responder="cancelar" data-id="${esc(r.id)}">Cancelar envio</button>`);
+    else if (podeEditar() ? editor === r.de : eu === r.de) acoes.push(`<button class="btn-pix" data-responder="cancelar" data-id="${esc(r.id)}">Cancelar envio</button>`);
     return acoes.join('');
   }
 
   function reciboStatus(r) {
     if (ehForce(r)) {
-      const n = (r.aprovacoes || []).length, faltam = APROVACOES_FORCE - n;
-      const sua = aprovou(r) ? ' Você já aprovou.' : '';
+      const aprov = aprovacoesDe(r), n = aprov.length, falta = faltamForce(r);
+      const sua = !podeEditar() ? ` Só os editores (${esc(juntar(EDITORES))}) aprovam.` : aprovou(r) ? ' Você já aprovou.' : '';
       return `<div class="rec-status">
-        <span class="sit sit-force">FORCE PAY · ${n} de ${APROVACOES_FORCE}</span>
+        <span class="sit sit-force">FORCE PAY · ${n} de ${EDITORES.length}</span>
         <span class="rec-txt">${esc(r.pedido)} pediu para marcar como pago <strong>sem comprovante</strong>: “${esc(r.motivo)}”.
-          ${n ? `Aprovado por ${esc(r.aprovacoes.join(' e '))}.` : ''} ${faltam === 1 ? 'Falta 1 aprovação' : `Faltam ${faltam} aprovações`} (não contam ${esc(r.pedido)}${r.pedido !== r.de ? ` nem ${esc(r.de)}` : ''}).${sua}</span>
+          ${n ? `Aprovado por ${esc(juntar(aprov))}.` : ''} ${falta.length ? `Falta: ${esc(juntar(falta))}.` : ''}${sua}</span>
         <span class="rec-acoes">${acoesRecibo(r)}</span>
       </div>`;
     }
-    const falta = eu === r.para ? 'Falta você confirmar.' : `Falta ${esc(r.para)} confirmar${eu ? '' : ` (escolhendo "Eu sou: ${esc(r.para)}")`}.`;
+    const falta = podeEditar() && editor === r.para ? 'Falta você confirmar.'
+      : podeEditar() && editor !== r.de ? `Confira se caiu na conta de ${esc(r.para)} e confirme.`
+      : `Falta um editor (${esc(juntar(EDITORES, 'ou'))}) conferir e confirmar.`;
     return `<div class="rec-status">
       <span class="sit sit-aguardando">Aguardando ${esc(r.para)}</span>
       <span class="rec-txt">${esc(r.de)} mandou o comprovante de ${R$(r.valor)} em ${quandoBR(r.criado)}. ${falta}</span>
@@ -625,17 +634,17 @@
     const m = e.target.closest('[data-msg]');
     if (m) {
       const a = listaAcertos[+m.dataset.msg];
-      copiar(mensagem(a), chavePix(a.para) ? 'Mensagem copiada, com o Pix.' : 'Mensagem copiada. Entre com a senha para incluir o Pix.');
+      copiar(mensagem(a), chavePix(a.para) ? 'Mensagem copiada, com o Pix.' : 'Mensagem copiada.');
       return;
     }
     const f = e.target.closest('[data-forcar]');
     if (f) { const a = listaAcertos[+f.dataset.forcar]; comSenha(() => abrirForce(a)); return; }
     const b = e.target.closest('[data-pagar]'); if (!b) return;
     const a = listaAcertos[+b.dataset.pagar];
-    comSenha(() => abrirPagar(a));
+    abrirPagar(a);   // pagar é aberto a todos
   });
 
-  // ---------- force pay (sem comprovante, com 2 aprovações) ----------
+  // ---------- force pay (sem comprovante, com a aprovação de todos os editores) ----------
   const dlgForce = $('#dlg-force');
   function abrirForce(a) {
     dlgForce._a = a;
@@ -643,23 +652,20 @@
     $('#force-jogos').textContent = a.jogos.map(j => j.nome).join(', ');
     $('#force-motivo').value = '';
     $('#force-erro').textContent = '';
-    const sel = $('#force-quem');
-    sel.innerHTML = '<option value="">Escolha…</option>' + PESSOAS.map(p => `<option>${esc(p)}</option>`).join('');
-    sel.value = eu;
+    $('#force-quem').textContent = `Pedido por ${editor} (já conta como a sua aprovação). Depois falta a aprovação de ${juntar(EDITORES.filter(p => p !== editor))}.`;
     dlgForce.showModal();
     $('#force-motivo').focus();
   }
   $('#form-force').addEventListener('submit', async e => {
     e.preventDefault();
-    const a = dlgForce._a, motivo = $('#force-motivo').value.trim(), btn = $('#btn-force-ok'), quem = $('#force-quem').value;
-    if (!quem) { $('#force-erro').textContent = 'Escolha quem está pedindo o force pay.'; return; }
+    const a = dlgForce._a, motivo = $('#force-motivo').value.trim(), btn = $('#btn-force-ok');
     if (motivo.length < 5) { $('#force-erro').textContent = 'Escreva o motivo (ex.: "pagou em dinheiro").'; return; }
     btn.disabled = true;
     try {
       const itens = [...a.jogos.map(j => ({ ...ref(j), pessoa: a.de })), ...a.contra.map(j => ({ ...ref(j), pessoa: a.para }))];
-      await enviar({ acao: 'forcar', de: a.de, para: a.para, valor: r2(a.valor), itens, motivo, autor: quem });
+      await enviar({ acao: 'forcar', de: a.de, para: a.para, valor: r2(a.valor), itens, motivo });
       dlgForce.close();
-      toast(`Force pay pedido. Agora precisa de ${APROVACOES_FORCE} aprovações.`);
+      toast(`Force pay pedido. Falta a aprovação de ${juntar(EDITORES.filter(p => p !== editor))}.`);
     } catch (err) {
       $('#force-erro').textContent = 'Não registrou: ' + err.message;
     } finally { btn.disabled = false; }
@@ -688,7 +694,8 @@
     } else {
       $('#pagar-sem-pix').textContent = `${a.para} não tem chave Pix no quadro "Pix" da planilha. Pague como vocês combinarem e anexe o comprovante.`;
     }
-    $('#pagar-quem').textContent = !eu ? '' : eu === a.de ? '' : `Você está como ${eu} em "Eu sou". O comprovante fica registrado como enviado por ${eu}.`;
+    const quem = podeEditar() ? editor : eu;
+    $('#pagar-quem').textContent = !quem || quem === a.de ? '' : `Você está como ${quem}${podeEditar() ? ' (editor)' : ' em "Eu sou"'}. O comprovante fica registrado como enviado por ${quem}.`;
     mostrarArquivo(null);
     $('#pagar-erro').textContent = '';
     d.showModal();
@@ -766,7 +773,7 @@
       lidoEm = new Date(); definirDados(r.dados);
       return r;
     } catch (e) {
-      if (/senha/i.test(e.message)) { senha = ''; pix = null; localStorage.removeItem('senha'); }
+      if (/senha/i.test(e.message)) esquecerSenha();
       throw e;
     } finally { salvando--; renderTudo(); }
   }
@@ -775,14 +782,14 @@
     e.preventDefault();
     const d = dlgPagar, a = d._a, arq = d._arq, btn = $('#btn-paguei');
     if (!arq) { $('#pagar-erro').textContent = 'Anexe o comprovante do banco (PDF ou imagem) para registrar o pagamento.'; return; }
-    if (!eu) { $('#pagar-erro').textContent = 'Escolha quem você é em "Eu sou", no topo do site.'; return; }
+    if (!eu && !podeEditar()) { $('#pagar-erro').textContent = 'Escolha quem você é em "Eu sou", no topo do site.'; return; }
     btn.disabled = true; btn.textContent = 'Enviando…';
     try {
       const itens = [...a.jogos.map(j => ({ ...ref(j), pessoa: a.de })), ...a.contra.map(j => ({ ...ref(j), pessoa: a.para }))];
       const base64 = await paraBase64(arq.blob);
       await enviar({ acao: 'recibo', de: a.de, para: a.para, valor: r2(a.valor), itens, txid: d._txid, arquivo: { nome: arq.nome, tipo: arq.tipo, base64 } });
       d.close(); mostrarArquivo(null);
-      toast(`Comprovante enviado. Agora ${a.para} confere e confirma.`);
+      toast(`Comprovante enviado. Agora um editor (${juntar(EDITORES, 'ou')}) confere e confirma.`);
     } catch (err) {
       $('#pagar-erro').textContent = 'Não enviou: ' + err.message;
     } finally { btn.disabled = false; btn.textContent = 'Já paguei'; }
@@ -794,7 +801,7 @@
     'Aguardando aprovação': 'aguardando', 'Force pay aprovado': 'confirmado', 'Force pay recusado': 'recusado',
   };
   const rotuloSit = r => r.situacao === 'Aguardando' ? `Aguardando ${r.para}`
-    : r.situacao === 'Aguardando aprovação' ? `Aguardando aprovação (${(r.aprovacoes || []).length}/${APROVACOES_FORCE})` : r.situacao;
+    : r.situacao === 'Aguardando aprovação' ? `Aguardando aprovação (${aprovacoesDe(r).length}/${EDITORES.length})` : r.situacao;
   let recTodos = false;
 
   function renderRecibos() {
@@ -809,7 +816,7 @@
       const force = ehForce(r), aberto = r.situacao.startsWith('Aguardando');
       const resp = r.respondido ? ` · ${/Confirmado|aprovado/.test(r.situacao) ? (force ? 'aprovado' : 'confirmado') : r.situacao === 'Cancelado' ? 'cancelado' : 'respondido'} ${quandoBR(r.respondido)}` : '';
       const info = force
-        ? `${esc(r.jogos)}<br>pedido por ${esc(r.pedido)} ${quandoBR(r.criado)}${resp}${(r.aprovacoes || []).length ? ` · aprovado por ${esc(r.aprovacoes.join(' e '))}` : ''}<br>motivo: “${esc(r.motivo)}”`
+        ? `${esc(r.jogos)}<br>pedido por ${esc(r.pedido)} ${quandoBR(r.criado)}${resp}${aprovacoesDe(r).length ? ` · aprovado por ${esc(juntar(aprovacoesDe(r)))}` : ''}<br>motivo: “${esc(r.motivo)}”`
         : `${esc(r.jogos)}<br>enviado ${quandoBR(r.criado)}${resp}${r.motivo ? ` · “${esc(r.motivo)}”` : ''}`;
       const acoes = aberto ? acoesRecibo(r) : force ? '' : `<button class="btn-pix" data-comprovante="${esc(r.id)}">Ver comprovante</button>`;
       return `<li class="${eu && (r.de === eu || r.para === eu) ? 'meu' : ''} ${force ? 'force' : ''}">
@@ -830,7 +837,8 @@
     const v = e.target.closest('[data-comprovante]');
     if (v) { comSenha(() => verComprovante(v.dataset.comprovante)); return; }
     const b = e.target.closest('[data-responder]');
-    if (b) comSenha(() => responder(b.dataset.responder, b.dataset.id));
+    // cancelar o próprio envio não precisa de senha; o resto é de editor
+    if (b) (b.dataset.responder === 'cancelar' && !podeEditar() ? responder : (acao, id) => comSenha(() => responder(acao, id)))(b.dataset.responder, b.dataset.id);
   });
 
   async function verComprovante(id) {
@@ -858,14 +866,16 @@
     const r = recibos && recibos.find(x => x.id === id);
     if (!r) return;
     const force = ehForce(r), qual = `${r.de} → ${r.para} (${R$(r.valor)})`;
-    const n = (r.aprovacoes || []).length;
+    const falta = faltamForce(r).filter(p => p !== editor);   // quem ainda falta depois de você
+    const porOutro = !force && editor && editor !== r.para;    // editor confirmando por quem recebeu
     const t = force ? {
-      aprovar: [`Aprovar o force pay?`, `${qual}, sem comprovante. Motivo: “${r.motivo}”. ${n + 1 >= APROVACOES_FORCE ? `Com a sua aprovação, ${r.de} fica como pago em: ${r.jogos}.` : `Ainda vai faltar ${APROVACOES_FORCE - n - 1} aprovação depois da sua.`} Só aprove se você sabe que o pagamento aconteceu.`, 'Aprovar'],
+      aprovar: [`Aprovar o force pay?`, `${qual}, sem comprovante. Motivo: “${r.motivo}”. ${!falta.length ? `Com a sua aprovação, ${r.de} fica como pago em: ${r.jogos}.` : `Depois da sua ainda falta: ${juntar(falta)}.`} Só aprove se você sabe que o pagamento aconteceu.`, 'Aprovar'],
       recusar: ['Recusar o force pay?', `O pedido de ${r.pedido} (${qual}) é encerrado e o acerto continua em aberto.`, 'Recusar'],
       cancelar: ['Cancelar o pedido?', `O force pay de ${qual} sai da espera e o acerto continua em aberto.`, 'Cancelar pedido'],
     }[acao] : {
-      confirmar: [`Recebeu ${R$(r.valor)} de ${r.de}?`, `Confira no extrato do banco. Ao confirmar, ${r.de} fica como pago em: ${r.jogos}.`, 'Sim, recebi'],
-      recusar: ['O dinheiro não caiu?', `${r.de} vai ver no site que você não recebeu, e o acerto continua em aberto.`, 'Não recebi'],
+      confirmar: [porOutro ? `${r.para} recebeu ${R$(r.valor)} de ${r.de}?` : `Recebeu ${R$(r.valor)} de ${r.de}?`,
+        `${porOutro ? `Confira com ${r.para} se o dinheiro caiu (fica registrado que ${editor} confirmou por ${r.para}).` : 'Confira no extrato do banco.'} Ao confirmar, ${r.de} fica como pago em: ${r.jogos}.`, porOutro ? 'Sim, recebeu' : 'Sim, recebi'],
+      recusar: ['O dinheiro não caiu?', `${r.de} vai ver no site que ${porOutro ? r.para + ' não recebeu' : 'você não recebeu'}, e o acerto continua em aberto.`, 'Não recebi'],
       cancelar: ['Cancelar o envio?', `O comprovante de ${R$(r.valor)} para ${r.para} sai da espera e o acerto continua em aberto. Use se mandou o arquivo errado.`, 'Cancelar envio'],
     }[acao];
     if (!t) return;
@@ -877,22 +887,14 @@
     $('#perg-campo').hidden = acao !== 'recusar';
     $('#perg-motivo').placeholder = force ? 'Ex.: não foi pago em dinheiro' : 'Ex.: não caiu na conta, valor errado';
     $('#perg-motivo').value = '';
-    // "Eu sou" em "Todo mundo": pergunta quem está aprovando/recusando
-    const perguntar = force && !eu && (acao === 'aprovar' || acao === 'recusar');
-    const sel = $('#perg-quem');
-    $('#perg-quem-campo').hidden = !perguntar;
-    $('#perg-quem-rotulo').textContent = acao === 'aprovar' ? 'Quem está aprovando?' : 'Quem está recusando?';
-    sel.required = perguntar;
-    sel.innerHTML = '<option value="">Escolha seu nome…</option>' + (perguntar ? quemPode(r, acao) : []).map(p => `<option>${esc(p)}</option>`).join('');
     d._fn = () => {
-      const quem = perguntar ? sel.value : eu;
-      const extra = { ...(acao === 'recusar' ? { motivo: $('#perg-motivo').value.trim() } : {}), ...(perguntar ? { autor: quem } : {}) };
-      const fechou = acao === 'aprovar' && n + 1 >= APROVACOES_FORCE;
+      const extra = acao === 'recusar' ? { motivo: $('#perg-motivo').value.trim() } : {};
+      const fechou = acao === 'aprovar' && !falta.length;
       const msg = force
-        ? { aprovar: fechou ? `Force pay aprovado: ${r.de} ficou como pago.` : `Aprovado. Falta ${APROVACOES_FORCE - n - 1} aprovação.`, recusar: 'Force pay recusado.', cancelar: 'Pedido cancelado.' }[acao]
+        ? { aprovar: fechou ? `Force pay aprovado: ${r.de} ficou como pago.` : `Aprovado. Falta: ${juntar(falta)}.`, recusar: 'Force pay recusado.', cancelar: 'Pedido cancelado.' }[acao]
         : { confirmar: `Confirmado. ${r.de} ficou como pago nos jogos.`, recusar: `Registrado: ${r.de} vai ver que não caiu.`, cancelar: 'Envio cancelado.' }[acao];
       salvar({ acao, id, ...extra }, () => {
-        if (acao === 'aprovar') { r.aprovacoes = [...(r.aprovacoes || []), quem]; if (!fechou) return; }
+        if (acao === 'aprovar') { r.aprovacoes = [...aprovacoesDe(r), editor]; if (!fechou) return; }
         r.situacao = { confirmar: 'Confirmado', aprovar: 'Force pay aprovado', recusar: force ? 'Force pay recusado' : 'Não recebido', cancelar: 'Cancelado' }[acao];
         r.respondido = new Date().toISOString();
       }, msg);

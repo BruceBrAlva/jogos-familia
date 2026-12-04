@@ -4,7 +4,9 @@ Site que organiza a planilha **"Familia."** (Google Sheets) dos jogos comprados 
 
 Site: https://brucebralva.github.io/jogos-familia/
 
-> O repositório é público. Por isso as chaves Pix, a senha de edição e a planilha original (`planilha.xlsx`) **não** vão para o GitHub.
+> O repositório é público. Por isso as chaves Pix, as senhas dos editores e a planilha original (`planilha.xlsx`) **não** vão para o GitHub.
+
+**Editores:** só **Bruce, João e Lukka** alteram a planilha pelo site, cada um com a **própria senha**. O site sabe quem está editando pela senha (não pelo "Eu sou"), e é esse nome que vai para o Histórico. Quem não é editor pode ver tudo, pagar com Pix e mandar comprovante.
 
 ## O que o site faz
 
@@ -15,13 +17,13 @@ Site: https://brucebralva.github.io/jogos-familia/
   - O quadro **Em aberto** leva direto para os acertos.
 - **Acertos**: quem paga quem e quanto.
   - *Por jogo*: cada um paga o dono da conta, já descontando o que um deve ao outro.
-  - **Pagar com Pix** (pede a senha) mostra o QR code e o *Pix copia e cola* com o valor exato e a chave de quem recebe. O código é montado no próprio navegador (`pix.js`, padrão BR Code do Banco Central; o QR vem de `vendor/qrcode.js`, licença MIT). Nenhum banco ou serviço de fora participa, então o site **não fica sabendo sozinho** que o Pix caiu: por isso existe o comprovante.
-  - Depois de pagar, a pessoa anexa o **comprovante** (PDF ou imagem; foto grande é reduzida antes de enviar) e clica em **Já paguei**. O acerto fica *Aguardando* quem recebe.
-  - Quem recebe escolhe o próprio nome em "Eu sou", confere o extrato e clica em **Recebi ✓** (aí os jogos são marcados como pagos) ou **Não recebi** (o acerto continua em aberto). Quem mandou pode **Cancelar envio** se anexou o arquivo errado. A API só aceita a confirmação de quem está como dono do dinheiro em "Eu sou".
-  - O quadro **Comprovantes** lista os envios com a situação, e **Ver comprovante** abre o arquivo (só com a senha).
-  - **Force pay** (só no modo edição): marca um acerto como pago **sem comprovante** (ex.: pagou em dinheiro). Exige um motivo, fica registrado como *FORCE PAY* na aba Recibos e no Histórico, e só vale depois que **2 pessoas aprovarem**. Não podem aprovar quem pediu nem quem deve o dinheiro; qualquer outra pessoa pode **Recusar**, e quem pediu pode **Cancelar pedido**. Force pay em aberto aparece para todo mundo no quadro Comprovantes, com um aviso para quem pode aprovar. Para aprovar, clique em **Aprovar**: se o "Eu sou" estiver em "Todo mundo", o site pergunta quem está aprovando.
+  - **Pagar com Pix** (aberto a todos, sem senha) mostra o QR code e o *Pix copia e cola* com o valor exato e a chave de quem recebe. O código é montado no próprio navegador (`pix.js`, padrão BR Code do Banco Central; o QR vem de `vendor/qrcode.js`, licença MIT). Nenhum banco ou serviço de fora participa, então o site **não fica sabendo sozinho** que o Pix caiu: por isso existe o comprovante.
+  - Depois de pagar, a pessoa escolhe o próprio nome em "Eu sou", anexa o **comprovante** (PDF ou imagem; foto grande é reduzida antes de enviar) e clica em **Já paguei**. O acerto fica *Aguardando*.
+  - Um **editor** confere se o dinheiro caiu e clica em **Recebi ✓** (aí os jogos são marcados como pagos) ou **Não recebi** (o acerto continua em aberto). O editor que pagou não pode conferir o próprio pagamento. Se quem confere não é quem recebeu, o Histórico registra "Bruce (por Lukka)". Quem mandou pode **Cancelar envio** se anexou o arquivo errado.
+  - O quadro **Comprovantes** lista os envios com a situação, e **Ver comprovante** abre o arquivo (só editores).
+  - **Force pay** (só editores): marca um acerto como pago **sem comprovante** (ex.: pagou em dinheiro). Exige um motivo, fica registrado como *FORCE PAY* na aba Recibos e no Histórico, e só vale quando **os 3 editores aprovarem** (o pedido já conta como a aprovação de quem pediu). Qualquer outro editor pode **Recusar**, e quem pediu pode **Cancelar pedido**. Não dá para fazer force pay de uma dívida de um editor (ele teria que aprovar a própria dívida): nesse caso, use o Pix com comprovante.
   - *Menos transferências*: junta os saldos e chega no menor número de Pix (sem comprovante: para isso use *Por jogo*).
-  - **Copiar mensagem** gera um texto pronto para o WhatsApp (com a chave e o Pix copia e cola, se você tiver entrado com a senha).
+  - **Copiar mensagem** gera um texto pronto para o WhatsApp (com a chave e o Pix copia e cola).
   - O número na aba mostra quantos acertos estão pendentes.
 - **Jogos**: lista com busca, filtros e ordenação. Os botões no topo (Em aberto, Livres, Menos de 1 ano, Divididos) filtram com um clique. Jogos com mais de 1 ano de compra ganham a etiqueta **livre** (regra 3.1). No modo edição:
   - **+ Adicionar jogo** (ou a tecla **N**) abre o formulário.
@@ -29,9 +31,9 @@ Site: https://brucebralva.github.io/jogos-familia/
   - Clicar em **Em aberto / Acertado** marca o jogo inteiro.
   - **✎** edita qualquer campo ou exclui o jogo.
   - Quase tudo tem **Desfazer** na mensagem que aparece embaixo.
-- **Chaves Pix**: ficam no quadro ao lado do gráfico (e no botão "Copiar Pix" de cada acerto), mas só aparecem depois de entrar com a senha da família. Elas são lidas do quadro "Pix" da aba Jogos (coluna P = `Nome:`, coluna Q = chave); para mudar uma chave, mude lá.
+- **Chaves Pix**: ficam no quadro ao lado do gráfico (e no botão "Copiar Pix" de cada acerto), e aparecem para todo mundo que abre o site, para qualquer um conseguir pagar. Elas não ficam no GitHub: são lidas do quadro "Pix" da aba Jogos (coluna P = `Nome:`, coluna Q = chave); para mudar uma chave, mude lá.
 - **Regras**: as regras da Família Steam, com um resumo no topo. O texto fica em `index.html` (seção `id="regras"`); para mudar uma regra, edite lá.
-- **Histórico**: cada mudança feita pelo site (jogo adicionado, editado, excluído, quem pagou) fica registrada com data, hora e quem estava em "Eu sou". O registro também vai para a aba **Histórico** da planilha, criada sozinha na primeira mudança. Embaixo ficam as observações dos jogos e as correções de 28/11/2026.
+- **Histórico**: cada mudança feita pelo site (jogo adicionado, editado, excluído, quem pagou) fica registrada com data, hora e quem fez: o editor que entrou com a senha (ou, no caso de um comprovante mandado sem senha, quem estava em "Eu sou"). O registro também vai para a aba **Histórico** da planilha, criada sozinha na primeira mudança. Embaixo ficam as observações dos jogos e as correções de 28/11/2026.
 - **"Eu sou"**, no topo, destaca os seus jogos e mostra só os seus acertos.
 
 Tudo o que é alterado no site vai direto para a planilha do Google.
@@ -54,7 +56,7 @@ As abas **Acertos** e **Saldos** da planilha calculam o mesmo que o site.
 
 ### Comprovantes
 
-Cada "Já paguei" vira uma linha na aba **Recibos** da planilha (criada sozinha): quem pagou, para quem, valor, jogos, situação (*Aguardando*, *Confirmado*, *Não recebido*, *Cancelado*) e o link do arquivo. Os arquivos ficam na pasta **Comprovantes - Jogos da Família** no Google Drive de quem instalou o Apps Script; o site só os mostra para quem tem a senha. As duas últimas colunas (escondidas) são usadas pelo site: não apague.
+Cada "Já paguei" vira uma linha na aba **Recibos** da planilha (criada sozinha): quem pagou, para quem, valor, jogos, situação (*Aguardando*, *Confirmado*, *Não recebido*, *Cancelado*) e o link do arquivo. Os arquivos ficam na pasta **Comprovantes - Jogos da Família** no Google Drive de quem instalou o Apps Script; o site só os mostra para os editores. As duas últimas colunas (escondidas) são usadas pelo site: não apague.
 
 ## Editar pelo site (instalar uma vez)
 
@@ -63,7 +65,14 @@ O site fica no GitHub Pages, que não grava nada. Quem grava na planilha é um p
 1. Abra a planilha **Familia.** → menu **Extensões → Apps Script**. (Se o script for criado solto, fora da planilha, preencha `PLANILHA_ID` com o ID da planilha.)
 2. Apague o que estiver no arquivo `Código.gs` e cole o conteúdo de
    [`apps-script/Codigo.gs`](https://raw.githubusercontent.com/BruceBrAlva/jogos-familia/main/apps-script/Codigo.gs).
-3. Na linha `const SENHA = 'troque-esta-senha';`, troque pela senha que a família vai usar. Salve (Ctrl+S).
+3. Salve (Ctrl+S). Depois, cadastre a senha de cada editor: no Apps Script, **Configurações do projeto** (engrenagem) → **Propriedades do script** → **Adicionar propriedade do script**, uma para cada editor:
+   | Propriedade | Valor |
+   |---|---|
+   | `SENHA_BRUCE` | a senha do Bruce |
+   | `SENHA_JOAO` | a senha do João |
+   | `SENHA_LUKKA` | a senha do Lukka |
+
+   Cada senha precisa ser diferente. Para trocar uma senha depois, é só mudar o valor ali (não precisa implantar de novo). Para mudar quem é editor, mude `EDITORES` no começo do `Codigo.gs` e implante.
 4. No topo, escolha a função **testar** e clique em **Executar**. O Google vai pedir permissão:
    **Revisar permissões → sua conta → Avançado → Acessar (não seguro) → Permitir**.
    (O aviso aparece porque o script é seu e não foi verificado pelo Google.)
@@ -73,13 +82,13 @@ O site fica no GitHub Pages, que não grava nada. Quem grava na planilha é um p
    - **Implantar** e copie o **URL do app da Web** (termina em `/exec`).
 6. Coloque esse URL em `data/config.js` (`api: 'https://script.google.com/macros/s/…/exec'`), dê commit e push.
 
-Pronto: no site, clique em **Editar** e use a senha.
+Pronto: no site, clique em **Editar** e use a sua senha de editor. Para conferir quais senhas já foram cadastradas (sem mostrá-las), rode a função **testar**.
 
 **Se mudar o `Codigo.gs` depois:** Implantar → Gerenciar implantações → ✎ → Versão: **Nova versão** → Implantar. Assim o URL continua o mesmo.
 
 **Se o Google pedir uma permissão nova** (por exemplo, a do Google Drive para os comprovantes): antes de implantar, escolha a função **testar**, clique em **Executar** e autorize. Se implantar antes, o site para de ler a planilha até a permissão ser dada.
 
-**Segurança:** qualquer pessoa pode *ver* os jogos (o site já é público), mas só quem tem a senha consegue *alterar*. Depois de 10 senhas erradas, o script bloqueia novas tentativas por 10 minutos. As chaves Pix nunca vão para o GitHub: o Apps Script só as entrega a quem mandar a senha certa.
+**Segurança:** qualquer pessoa pode *ver* os jogos (o site já é público), mas só os editores, com a própria senha, conseguem *alterar*. Sem senha só dá para pagar (ver as chaves Pix e mandar comprovante). Depois de 10 senhas erradas, o script bloqueia novas tentativas por 10 minutos. As senhas ficam só nas Propriedades do script, nunca no código nem no GitHub.
 
 ## Publicar uma mudança no site
 

@@ -5,27 +5,33 @@
  *
  * GET  ?acao=listar               -> lista os jogos (não precisa de senha)
  * GET  ?acao=mudou                -> só o "sinal" de mudança (o site pergunta a cada 5 s)
- * POST {senha, acao, ...}         -> altera a planilha (precisa da senha)
- *   acao = "verificar"            -> só confere a senha
- *   acao = "pix"                  -> chaves Pix do quadro "Pix" da aba Jogos
+ * POST {senha, acao, ...}         -> altera a planilha
+ *   A senha é a do EDITOR (Bruce, João ou Lukka; cada um tem a sua, nas Propriedades do script).
+ *   Sem senha só dá para: "pix", "recibo" e "cancelar" (o próprio comprovante).
+ *   acao = "verificar"            -> confere a senha e diz de qual editor ela é
+ *   acao = "pix"                  -> chaves Pix do quadro "Pix" da aba Jogos (aberto)
  *   acao = "adicionar"            -> {jogo}
  *   acao = "editar"               -> {linha, nome, jogo}
  *   acao = "excluir"              -> {linha, nome}
  *   acao = "pagamento"            -> {itens: [{linha, nome, pessoa, pago}]}
  *   acao = "acertar"              -> {linha, nome, acertado}
- *   acao = "recibo"               -> {de, para, valor, itens, txid, arquivo: {nome, tipo, base64}}
- *   acao = "confirmar"            -> {id}  (só quem recebeu)
- *   acao = "recusar"              -> {id, motivo}  (só quem recebeu)
- *   acao = "cancelar"             -> {id}  (só quem pagou / quem pediu o force pay)
- *   acao = "forcar"               -> {de, para, valor, itens, motivo}  FORCE PAY sem comprovante
- *   acao = "aprovar"              -> {id}  aprova um force pay (precisa de 2)
- *   acao = "comprovante"          -> {id}  devolve o arquivo do comprovante
+ *   acao = "recibo"               -> {de, para, valor, itens, txid, arquivo: {nome, tipo, base64}}  (aberto)
+ *   acao = "confirmar"            -> {id}  (editor, que não seja quem pagou)
+ *   acao = "recusar"              -> {id, motivo}  (editor)
+ *   acao = "cancelar"             -> {id}  (quem pagou / editor; force pay: só quem pediu)
+ *   acao = "forcar"               -> {de, para, valor, itens, motivo}  FORCE PAY sem comprovante (editor)
+ *   acao = "aprovar"              -> {id}  aprova um force pay (precisa dos 3 editores)
+ *   acao = "comprovante"          -> {id}  devolve o arquivo do comprovante (editor)
  *
  * Toda resposta de escrita devolve a lista atualizada.
  */
 
-// >>> TROQUE ESTA SENHA antes de publicar. Ela não vai para o GitHub. <<<
-const SENHA = 'troque-esta-senha';
+// Editores: só eles alteram a planilha pelo site, cada um com a própria senha.
+// As senhas NÃO ficam aqui no código: ficam em Configurações do projeto > Propriedades do script,
+// com estes nomes (o valor de cada uma é a senha da pessoa).
+const EDITORES = { 'Bruce': 'SENHA_BRUCE', 'João': 'SENHA_JOAO', 'Lukka': 'SENHA_LUKKA' };
+// o que qualquer um pode fazer sem senha
+const ABERTAS = ['pix', 'recibo', 'cancelar'];
 
 // Se o script foi criado fora da planilha, coloque aqui o ID dela
 // (o trecho entre /d/ e /edit no endereço da planilha).
@@ -66,8 +72,12 @@ function marcarMudanca_() {
 function doPost(e) {
   return responder_(() => {
     const req = JSON.parse((e && e.postData && e.postData.contents) || '{}');
-    conferirSenha_(req.senha);
-    if (req.acao === 'verificar') return {};
+    const editor = editor_(req.senha);
+    if (!editor && ABERTAS.indexOf(req.acao) < 0) throw new Error('Isso precisa da senha de editor.');
+    // quem tem a senha é quem está mexendo, não importa o "Eu sou"
+    req.editor = editor;
+    if (editor) req.autor = editor;
+    if (req.acao === 'verificar') return { editor };
     if (req.acao === 'pix') return { pix: lerPix_() };
     if (req.acao === 'comprovante') return { arquivo: lerComprovante_(req.id) };
 
@@ -104,17 +114,26 @@ function responder_(fn) {
   return ContentService.createTextOutput(JSON.stringify(saida)).setMimeType(ContentService.MimeType.JSON);
 }
 
-// ---------- senha (com limite de tentativas) ----------
-function conferirSenha_(senha) {
-  if (SENHA === 'troque-esta-senha') throw new Error('A senha ainda não foi definida no Apps Script.');
+// ---------- senhas dos editores (com limite de tentativas) ----------
+// sem senha: devolve '' (visitante). Senha certa: o nome do editor. Senha errada: erro.
+function editor_(senha) {
+  senha = String(senha || '');
+  if (!senha) return '';
+  const props = PropertiesService.getScriptProperties();
+  const cadastradas = Object.keys(EDITORES).filter(n => props.getProperty(EDITORES[n]));
+  if (!cadastradas.length) throw new Error('As senhas dos editores ainda não foram cadastradas no Apps Script.');
   const cache = CacheService.getScriptCache();
   const erros = Number(cache.get('erros') || 0);
   if (erros >= 10) throw new Error('Muitas tentativas erradas. Espere 10 minutos.');
-  if (senha !== SENHA) {
+  const dono = cadastradas.filter(n => props.getProperty(EDITORES[n]) === senha)[0];
+  if (!dono) {
     cache.put('erros', String(erros + 1), 600);
     throw new Error('Senha errada.');
   }
+  return dono;
 }
+const ehEditor_ = nome => Object.prototype.hasOwnProperty.call(EDITORES, nome);
+const nomesEditores_ = () => Object.keys(EDITORES);
 
 // ---------- leitura ----------
 function planilha_() {
@@ -159,7 +178,7 @@ function listar_() {
       });
     });
   }
-  return { pessoas, jogos, historico: lerHistorico_(), recibos: listarRecibos_(), versao, lidoEm: new Date().toISOString() };
+  return { pessoas, jogos, historico: lerHistorico_(), recibos: listarRecibos_(), editores: nomesEditores_(), versao, lidoEm: new Date().toISOString() };
 }
 
 // ---------- recibos: quem pagou manda o comprovante, quem recebeu confirma ----------
@@ -174,7 +193,7 @@ const ABA_REC = 'Recibos';
 const PASTA_REC = 'Comprovantes - Jogos da Família';
 const MAX_REC = 100;                 // quantos recibos o site mostra
 const MAX_ARQ = 10 * 1024 * 1024;    // 10 MB
-const APROVACOES_FORCE = 2;
+const APROVACOES_FORCE = Object.keys(EDITORES).length; // force pay: os 3 editores aprovam
 const TIPOS_ARQ = { 'application/pdf': 'pdf', 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/heic': 'heic', 'image/heif': 'heif' };
 const REC = { id: 1, criado: 2, de: 3, para: 4, valor: 5, jogos: 6, situacao: 7, respondido: 8, registrou: 9, motivo: 10, comprovante: 11, codigo: 12, arquivo: 13, itens: 14, tipo: 15, aprovacoes: 16 };
 const NUM_REC = 16;
@@ -297,19 +316,22 @@ function novoRecibo_(req, pessoas) {
 }
 
 function novoForce_(req, pessoas) {
-  const autor = String(req.autor || '').trim();
-  if (pessoas.indexOf(autor) < 0) throw new Error('Escolha quem você é em "Eu sou", no topo do site.');
+  const autor = req.editor;
+  if (!autor) throw new Error('Force pay precisa da senha de editor.');
   const { de, para, valor, itens, nomes } = dadosPagamento_(req, pessoas);
+  if (ehEditor_(de)) throw new Error(de + ' é editor e é quem deve esse dinheiro: como todos os editores precisam aprovar, não dá para fazer force pay dessa dívida. Use o Pix com comprovante.');
   const motivo = String(req.motivo || '').trim().slice(0, 200);
   if (motivo.length < 5) throw new Error('Escreva o motivo do force pay (ex.: "pagou em dinheiro").');
   const aba = abaRecibos_();
   semPendente_(aba, de, para);
   const agora = new Date();
   const id = 'F' + agora.getTime().toString(36).toUpperCase();
+  // quem pediu já conta como a primeira aprovação
   aba.appendRow([id, agora, de, para, valor, texto_(nomes.join(', ')), SIT.aprovacao, '', autor, texto_(motivo),
-    '', '', '', JSON.stringify(itens), TIPO.force, '']);
+    '', '', '', JSON.stringify(itens), TIPO.force, autor]);
+  const faltam = nomesEditores_().filter(n => n !== autor);
   return 'FORCE PAY pedido por ' + autor + ': ' + de + ' → ' + para + ', ' + dinheiro_(valor) + ' (' + nomesJuntos_(nomes.map(n => '"' + n + '"')) +
-    '), sem comprovante. Motivo: "' + motivo + '". Precisa de ' + APROVACOES_FORCE + ' aprovações';
+    '), sem comprovante. Motivo: "' + motivo + '". Falta aprovação de ' + nomesJuntos_(faltam);
 }
 
 function acharRecibo_(id) {
@@ -342,28 +364,32 @@ function responderRecibo_(abaJogos, req, pessoas) {
   if (r.tipo === TIPO.force) return responderForce_(abaJogos, aba, r, req, pessoas);
   if (r.situacao !== SIT.aguardando) throw new Error('Esse comprovante já foi respondido (' + r.situacao.toLowerCase() + ').');
   if (req.acao === 'aprovar') throw new Error('Comprovante não precisa de aprovação: quem recebeu confirma.');
-  const autor = String(req.autor || '').trim();
-  const quemPode = req.acao === 'cancelar' ? r.de : r.para;
-  if (autor !== quemPode) throw new Error('Só ' + quemPode + ' pode ' + (req.acao === 'cancelar' ? 'cancelar esse envio' : 'confirmar se recebeu') + '. Escolha "Eu sou: ' + quemPode + '" no topo do site.');
-
+  const ed = req.editor;
+  if (req.acao === 'cancelar') {
+    const autor = String(req.autor || '').trim();
+    if (!ed && autor !== r.de) throw new Error('Só ' + r.de + ' (quem pagou) ou um editor pode cancelar esse envio. Escolha "Eu sou: ' + r.de + '" no topo do site.');
+    fecharRecibo_(aba, r, SIT.cancelado);
+    return ed && ed !== r.de
+      ? ed + ' cancelou o comprovante de ' + dinheiro_(r.valor) + ' de ' + r.de + ' para ' + r.para
+      : r.de + ' cancelou o comprovante de ' + dinheiro_(r.valor) + ' para ' + r.para;
+  }
+  if (!ed) throw new Error('Só um editor pode confirmar ou recusar um comprovante.');
+  if (ed === r.de) throw new Error(ed + ' foi quem pagou: outro editor precisa conferir esse comprovante.');
+  const quem = ed === r.para ? r.para : ed + ' (por ' + r.para + ')';
   if (req.acao === 'confirmar') {
     const mudou = aplicarPagamento_(abaJogos, r);
     fecharRecibo_(aba, r, SIT.confirmado);
-    return r.para + ' confirmou que recebeu ' + dinheiro_(r.valor) + ' de ' + r.de + mudou;
+    return quem + ' confirmou que ' + (ed === r.para ? '' : r.para + ' ') + 'recebeu ' + dinheiro_(r.valor) + ' de ' + r.de + mudou;
   }
-  if (req.acao === 'recusar') {
-    const motivo = String(req.motivo || '').trim().slice(0, 200);
-    fecharRecibo_(aba, r, SIT.recusado, motivo);
-    return r.para + ' disse que não recebeu os ' + dinheiro_(r.valor) + ' de ' + r.de + (motivo ? ': "' + motivo + '"' : '');
-  }
-  fecharRecibo_(aba, r, SIT.cancelado);
-  return r.de + ' cancelou o comprovante de ' + dinheiro_(r.valor) + ' para ' + r.para;
+  const motivo = String(req.motivo || '').trim().slice(0, 200);
+  fecharRecibo_(aba, r, SIT.recusado, motivo);
+  return quem + ' disse que ' + r.para + ' não recebeu os ' + dinheiro_(r.valor) + ' de ' + r.de + (motivo ? ': "' + motivo + '"' : '');
 }
 
 function responderForce_(abaJogos, aba, r, req, pessoas) {
   if (r.situacao !== SIT.aprovacao) throw new Error('Esse force pay já foi resolvido (' + r.situacao.toLowerCase() + ').');
-  const autor = String(req.autor || '').trim();
-  if (pessoas.indexOf(autor) < 0) throw new Error('Escolha quem você é em "Eu sou", no topo do site.');
+  const autor = req.editor;
+  if (!autor) throw new Error('Force pay só é respondido com a senha de editor.');
   const qual = r.de + ' → ' + r.para + ' (' + dinheiro_(r.valor) + ')';
 
   if (req.acao === 'cancelar') {
@@ -376,7 +402,8 @@ function responderForce_(abaJogos, aba, r, req, pessoas) {
   if (req.acao === 'aprovar') {
     if (autor === r.de) throw new Error(r.de + ' é quem deve esse dinheiro, então não pode aprovar o próprio force pay.');
     if (r.aprovacoes.indexOf(autor) >= 0) throw new Error('Você já aprovou esse force pay.');
-    const aprov = r.aprovacoes.concat(autor);
+    // pedidos antigos (antes dos editores) não tinham quem pediu como aprovação
+    const aprov = r.aprovacoes.concat(r.aprovacoes.indexOf(r.registrou) < 0 && ehEditor_(r.registrou) ? [r.registrou] : []).concat(autor);
     aba.getRange(r.linha, REC.aprovacoes).setValue(aprov.join(', '));
     if (aprov.length < APROVACOES_FORCE) return autor + ' aprovou o force pay de ' + qual + ' (' + aprov.length + ' de ' + APROVACOES_FORCE + ')';
     const mudou = aplicarPagamento_(abaJogos, r);
@@ -632,4 +659,7 @@ function testar() {
   Logger.log(JSON.stringify(d.jogos[0]));
   // pede a permissão do Google Drive (onde ficam os comprovantes) e cria a pasta
   Logger.log('Pasta dos comprovantes: ' + pastaRecibos_().getUrl());
+  // mostra quem já tem senha cadastrada (sem mostrar as senhas)
+  const props = PropertiesService.getScriptProperties();
+  nomesEditores_().forEach(n => Logger.log(n + ': ' + (props.getProperty(EDITORES[n]) ? 'senha cadastrada' : 'FALTA cadastrar ' + EDITORES[n])));
 }

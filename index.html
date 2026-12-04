@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Jogos da Família</title>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎮</text></svg>">
-  <link rel="stylesheet" href="styles.css?v=202612041625">
+  <link rel="stylesheet" href="styles.css?v=202612041641">
 </head>
 <body>
   <header class="topo">
@@ -95,7 +95,7 @@
       <div class="card">
         <div class="card-topo">
           <h2>Comprovantes</h2>
-          <p class="dica">Quem pagou manda o comprovante; os jogos só ficam pagos quando quem recebeu confirma.</p>
+          <p class="dica">Qualquer um manda o comprovante; os jogos só ficam pagos quando um editor confere e confirma.</p>
         </div>
         <div id="lista-recibos"></div>
       </div>
@@ -303,7 +303,7 @@
         <h2>Entrar para editar</h2>
         <button type="button" class="btn-x" data-fechar aria-label="Fechar">×</button>
       </div>
-      <p class="dica">Use a senha da família. Ela fica salva só neste navegador.</p>
+      <p class="dica">Só os editores (<span class="nomes-editores">Bruce, João e Lukka</span>) alteram a planilha. Use a <strong>sua</strong> senha de editor: o site sabe quem é você por ela. Ela fica salva só neste navegador.</p>
       <label class="campo">
         <span>Senha</span>
         <input name="senha" type="password" required autocomplete="current-password" autofocus>
@@ -354,7 +354,7 @@
     </form>
   </dialog>
 
-  <!-- Force pay: marcar como pago sem comprovante (precisa de 2 aprovações) -->
+  <!-- Force pay: marcar como pago sem comprovante (precisa de todos os editores) -->
   <dialog id="dlg-force" class="dlg">
     <form id="form-force" method="dialog">
       <div class="dlg-topo">
@@ -364,16 +364,13 @@
       <p class="dica" id="force-jogos"></p>
       <div class="aviso-conf aviso-force">
         <strong>Marca como pago sem comprovante</strong>
-        <span>Use só quando o pagamento aconteceu de outro jeito (dinheiro, acerto combinado). Fica registrado como <strong>FORCE PAY</strong>, com o motivo, e só vale depois que <strong>2 pessoas aprovarem</strong>. Quem pede e quem deve não contam.</span>
+        <span>Use só quando o pagamento aconteceu de outro jeito (dinheiro, acerto combinado). Fica registrado como <strong>FORCE PAY</strong>, com o motivo, e só vale depois que <strong>todos os editores aprovarem</strong> (<span class="nomes-editores">Bruce, João e Lukka</span>). O seu pedido já conta como a sua aprovação.</span>
       </div>
       <label class="campo">
         <span>Motivo</span>
         <input id="force-motivo" maxlength="200" required placeholder="Ex.: pagou em dinheiro no churrasco de sábado">
       </label>
-      <label class="campo">
-        <span>Quem está pedindo</span>
-        <select id="force-quem"></select>
-      </label>
+      <p class="dica" id="force-quem"></p>
       <p class="erro" id="force-erro" role="alert"></p>
       <div class="dlg-acoes">
         <span class="esp"></span>
@@ -402,10 +399,6 @@
         <button type="button" class="btn-x" data-fechar aria-label="Fechar">×</button>
       </div>
       <p id="perg-texto"></p>
-      <label class="campo" id="perg-quem-campo" hidden>
-        <span id="perg-quem-rotulo">Quem está aprovando?</span>
-        <select id="perg-quem"></select>
-      </label>
       <label class="campo" id="perg-campo" hidden>
         <span>O que aconteceu? <em>(opcional)</em></span>
         <input id="perg-motivo" maxlength="200" placeholder="Ex.: não caiu na conta, valor errado">
@@ -421,10 +414,10 @@
   <div id="toast" class="toast" role="status" aria-live="polite"><span id="toast-msg"></span><button id="toast-acao" class="toast-acao" hidden></button></div>
 
   <!-- ?v= muda a cada publicação (node scripts/versao.js) para o navegador não misturar arquivo novo com antigo -->
-  <script src="data/config.js?v=202612041625"></script>
-  <script src="data/dados.js?v=202612041625"></script>
-  <script src="vendor/qrcode.js?v=202612041625"></script>
-  <script src="pix.js?v=202612041625"></script>
-  <script src="app.js?v=202612041625"></script>
+  <script src="data/config.js?v=202612041641"></script>
+  <script src="data/dados.js?v=202612041641"></script>
+  <script src="vendor/qrcode.js?v=202612041641"></script>
+  <script src="pix.js?v=202612041641"></script>
+  <script src="app.js?v=202612041641"></script>
 </body>
 </html>
