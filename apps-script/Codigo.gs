@@ -50,14 +50,16 @@ function doPost(e) {
     lock.waitLock(20000);
     try {
       const aba = aba_();
+      let feito;
       switch (req.acao) {
-        case 'adicionar': adicionar_(aba, req.jogo); break;
-        case 'editar': editar_(aba, req.linha, req.nome, req.jogo); break;
-        case 'excluir': excluir_(aba, req.linha, req.nome); break;
-        case 'pagamento': (req.itens || []).forEach(it => pagamento_(aba, it)); break;
-        case 'acertar': acertar_(aba, req.linha, req.nome, !!req.acertado); break;
+        case 'adicionar': feito = adicionar_(aba, req.jogo); break;
+        case 'editar': feito = editar_(aba, req.linha, req.nome, req.jogo); break;
+        case 'excluir': feito = excluir_(aba, req.linha, req.nome); break;
+        case 'pagamento': feito = resumoPagamentos_((req.itens || []).map(it => pagamento_(aba, it))); break;
+        case 'acertar': feito = acertar_(aba, req.linha, req.nome, !!req.acertado); break;
         default: throw new Error('Ação inválida');
       }
+      registrar_(feito, req.autor, pessoas_(aba));
       SpreadsheetApp.flush();
       return { dados: listar_() };
     } finally {
@@ -127,7 +129,68 @@ function listar_() {
       });
     });
   }
-  return { pessoas, jogos, lidoEm: new Date().toISOString() };
+  return { pessoas, jogos, historico: lerHistorico_(), lidoEm: new Date().toISOString() };
+}
+
+// ---------- histórico: cada mudança feita pelo site vira uma linha na aba "Histórico" ----------
+const ABA_HIST = 'Histórico';
+const MAX_HIST = 150; // quantas mudanças o site mostra
+
+function abaHistorico_() {
+  const p = planilha_();
+  let h = p.getSheetByName(ABA_HIST);
+  if (!h) {
+    h = p.insertSheet(ABA_HIST);
+    h.getRange(1, 1, 1, 3).setValues([['Quando', 'Quem (pelo "Eu sou" do site)', 'O que mudou']]).setFontWeight('bold');
+    h.setFrozenRows(1);
+    h.setColumnWidth(1, 150); h.setColumnWidth(2, 170); h.setColumnWidth(3, 600);
+  }
+  return h;
+}
+
+function registrar_(texto, autor, pessoas) {
+  if (!texto) return;
+  autor = String(autor || '').trim();
+  if (pessoas.indexOf(autor) < 0) autor = '';
+  abaHistorico_().appendRow([new Date(), autor, texto_(String(texto).slice(0, 500))]);
+}
+
+function lerHistorico_() {
+  const h = planilha_().getSheetByName(ABA_HIST);
+  if (!h) return [];
+  const ultima = h.getLastRow();
+  if (ultima < 2) return [];
+  const n = Math.min(MAX_HIST, ultima - 1);
+  return h.getRange(ultima - n + 1, 1, n, 3).getValues().reverse()
+    .filter(r => r[2])
+    .map(r => ({
+      quando: Object.prototype.toString.call(r[0]) === '[object Date]' ? r[0].toISOString() : null,
+      quem: String(r[1] || '').trim(),
+      texto: String(r[2]).trim(),
+    }));
+}
+
+const dinheiro_ = v => 'R$ ' + Number(v).toFixed(2).replace('.', ',');
+const dataBR_ = iso => iso ? iso.split('-').reverse().join('/') : '';
+
+// Um jogo só:  "João e Pedro pagaram "A""
+// Vários:      "João pagou "A" e "B"; Lukka pagou "C""
+function resumoPagamentos_(itens) {
+  itens = itens.filter(Boolean);
+  if (!itens.length) return '';
+  const umJogo = itens.every(it => it.nome === itens[0].nome);
+  const grupos = {};
+  itens.forEach(it => {
+    const k = (umJogo ? '' : it.pessoa) + '|' + it.pago;
+    const g = grupos[k] = grupos[k] || { pago: it.pago, pessoas: [], jogos: [] };
+    if (g.pessoas.indexOf(it.pessoa) < 0) g.pessoas.push(it.pessoa);
+    if (g.jogos.indexOf(it.nome) < 0) g.jogos.push(it.nome);
+  });
+  return Object.keys(grupos).map(k => {
+    const g = grupos[k];
+    return verbo_(g.pessoas, g.pago ? 'pagou' : 'voltou a dever', g.pago ? 'pagaram' : 'voltaram a dever') + ' ' +
+      nomesJuntos_(g.jogos.map(n => '"' + n + '"'));
+  }).join('; ');
 }
 
 // Chaves Pix: o quadro "Pix" da aba Jogos (coluna P = "Nome:", coluna Q = chave).
@@ -207,6 +270,9 @@ function escreverLinha_(aba, linha, j, pessoas) {
   aba.getRange(linha, COL.obs, 1, 2).setValues([[texto_(j.obs), est.pagaram]]);
 }
 
+const nomesJuntos_ = l => l.length > 1 ? l.slice(0, -1).join(', ') + ' e ' + l[l.length - 1] : (l[0] || '');
+const verbo_ = (l, um, varios) => nomesJuntos_(l) + ' ' + (l.length > 1 ? varios : um);
+
 function adicionar_(aba, jogo) {
   const pessoas = pessoas_(aba);
   const j = validar_(jogo, pessoas);
@@ -215,18 +281,39 @@ function adicionar_(aba, jogo) {
   aba.getRange(3, 1, 1, NUM_COLS).copyTo(aba.getRange(2, 1, 1, NUM_COLS), SpreadsheetApp.CopyPasteType.PASTE_FORMAT, false);
   aba.getRange(3, COL.dividido).copyTo(aba.getRange(2, COL.dividido), SpreadsheetApp.CopyPasteType.PASTE_FORMULA, false);
   escreverLinha_(aba, 2, j, pessoas);
+  return 'Adicionou "' + j.nome + '": ' + dinheiro_(j.preco) + ', conta de ' + j.conta + ', ' + dataBR_(j.data) +
+    (j.participantes.length > 1 ? ', dividido entre ' + nomesJuntos_(j.participantes) : ', sozinho');
 }
 
 function editar_(aba, linha, nome, jogo) {
   const pessoas = pessoas_(aba);
   const j = validar_(jogo, pessoas);
-  escreverLinha_(aba, acharLinha_(aba, linha, nome), j, pessoas);
+  const l = acharLinha_(aba, linha, nome);
+  const a = lerJogo_(aba, l, pessoas);
+  escreverLinha_(aba, l, j, pessoas);
+  const mud = [];
+  if (a.nome !== j.nome) mud.push('nome: "' + a.nome + '" → "' + j.nome + '"');
+  if (a.data !== j.data) mud.push('data: ' + dataBR_(a.data) + ' → ' + dataBR_(j.data));
+  if (a.conta !== j.conta) mud.push('conta: ' + a.conta + ' → ' + j.conta);
+  if (Math.abs(a.preco - j.preco) > 0.004) mud.push('preço: ' + dinheiro_(a.preco) + ' → ' + dinheiro_(j.preco));
+  const entrou = j.participantes.filter(p => a.participantes.indexOf(p) < 0);
+  const saiu = a.participantes.filter(p => j.participantes.indexOf(p) < 0);
+  if (entrou.length) mud.push(verbo_(entrou, 'entrou', 'entraram'));
+  if (saiu.length) mud.push(verbo_(saiu, 'saiu', 'saíram'));
+  const pagou = j.pagaram.filter(p => a.pagaram.indexOf(p) < 0 && p !== a.conta);
+  const voltou = a.pagaram.filter(p => j.pagaram.indexOf(p) < 0 && j.participantes.indexOf(p) >= 0 && p !== j.conta);
+  if (pagou.length) mud.push(verbo_(pagou, 'pagou', 'pagaram'));
+  if (voltou.length) mud.push(verbo_(voltou, 'voltou a dever', 'voltaram a dever'));
+  if (a.obs !== j.obs) mud.push(j.obs ? 'observação: "' + j.obs + '"' : 'tirou a observação');
+  return mud.length ? 'Editou "' + j.nome + '": ' + mud.join('; ') : '';
 }
 
 function excluir_(aba, linha, nome) {
   const l = acharLinha_(aba, linha, nome);
+  const a = lerJogo_(aba, l, pessoas_(aba));
   // apaga só as colunas A..O: os quadros das colunas P em diante ficam no lugar
   aba.getRange(l, 1, 1, NUM_COLS).deleteCells(SpreadsheetApp.Dimension.ROWS);
+  return 'Excluiu "' + a.nome + '" (' + dinheiro_(a.preco) + ', conta de ' + a.conta + ')';
 }
 
 function lerJogo_(aba, l, pessoas) {
@@ -236,7 +323,13 @@ function lerJogo_(aba, l, pessoas) {
   const acertado = String(v[COL.acertado - 1]).trim().toLowerCase() === 'sim';
   // "Sim" sem lista = todo mundo pagou
   const pagaram = acertado ? participantes.filter(p => p !== conta) : lista_(v[COL.pagaram - 1]);
-  return { conta, participantes, pagaram };
+  const d = v[COL.data - 1];
+  return {
+    nome: String(v[COL.nome - 1]).trim(), conta, participantes, pagaram, acertado,
+    data: Object.prototype.toString.call(d) === '[object Date]' ? dataISO_(d) : null,
+    preco: Math.round(Number(v[COL.preco - 1]) * 100) / 100 || 0,
+    obs: String(v[COL.obs - 1] || '').trim(),
+  };
 }
 
 function pagamento_(aba, it) {
@@ -245,18 +338,23 @@ function pagamento_(aba, it) {
   const j = lerJogo_(aba, l, pessoas);
   const pessoa = String(it.pessoa || '').trim();
   if (j.participantes.indexOf(pessoa) < 0) throw new Error(pessoa + ' não participa de "' + it.nome + '"');
-  if (pessoa === j.conta) return; // o dono da conta já pagou o jogo
+  if (pessoa === j.conta) return null; // o dono da conta já pagou o jogo
+  if ((j.pagaram.indexOf(pessoa) >= 0) === !!it.pago) return null; // já estava assim
   let pagaram = j.pagaram.filter(p => p !== pessoa);
   if (it.pago) pagaram.push(pessoa);
   const est = estadoPagamento_(j.participantes, j.conta, pagaram);
   aba.getRange(l, COL.acertado).setValue(est.acertado);
   aba.getRange(l, COL.pagaram).setValue(est.pagaram);
+  return { pessoa, nome: j.nome, pago: !!it.pago };
 }
 
 function acertar_(aba, linha, nome, acertado) {
   const l = acharLinha_(aba, linha, nome);
+  const a = lerJogo_(aba, l, pessoas_(aba));
   aba.getRange(l, COL.acertado).setValue(acertado ? 'Sim' : 'Não');
   aba.getRange(l, COL.pagaram).setValue('');
+  if (a.acertado === acertado) return '';
+  return acertado ? '"' + a.nome + '" marcado como pago por todos' : '"' + a.nome + '" voltou a ficar em aberto';
 }
 
 // ---------- teste manual (rode no editor: Executar > testar) ----------

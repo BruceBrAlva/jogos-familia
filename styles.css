@@ -214,6 +214,22 @@ select:focus, input:focus, button:focus-visible { outline: 2px solid var(--acent
 .regra-lista p { margin: 0; }
 .regra-nota { margin-top: 6px !important; font-size: .85rem; color: var(--fraco); border-left: 3px solid var(--acento); padding-left: 10px; }
 
+/* histórico */
+.hist-dia { margin-bottom: 16px; }
+.hist-dia h3 { font-size: .8rem; margin: 0 0 6px; color: var(--fraco); font-weight: 500; text-transform: uppercase; letter-spacing: .04em; }
+.hist-lista { list-style: none; margin: 0; padding: 0; border-left: 2px solid var(--linha); }
+.hist-lista li { display: grid; grid-template-columns: 46px 1fr auto; gap: 4px 10px; align-items: baseline; padding: 7px 0 7px 12px; position: relative; }
+.hist-lista li::before { content: ''; position: absolute; left: -5px; top: 13px; width: 8px; height: 8px; border-radius: 50%; background: var(--card); border: 2px solid var(--fraco); }
+.hist-lista li.meu::before { border-color: var(--acento); }
+.hist-lista time { color: var(--fraco); font-size: .8rem; font-variant-numeric: tabular-nums; }
+.hist-quem { display: inline-flex; align-items: center; gap: 6px; color: var(--fraco); font-size: .8rem; white-space: nowrap; }
+details.grupo summary { cursor: pointer; color: var(--fraco); font-size: .9rem; margin-bottom: 8px; }
+details.grupo summary:hover { color: var(--texto); }
+@media (max-width: 640px) {
+  .hist-lista li { grid-template-columns: 42px 1fr; }
+  .hist-quem { grid-column: 2; }
+}
+
 /* correções */
 .grupo { margin-bottom: 18px; }
 .grupo h3 { font-size: .9rem; margin: 0 0 8px; color: var(--fraco); font-weight: 500; text-transform: uppercase; letter-spacing: .04em; }

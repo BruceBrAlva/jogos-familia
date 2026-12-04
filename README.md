@@ -25,6 +25,7 @@ Site: https://brucebralva.github.io/jogos-familia/
   - Quase tudo tem **Desfazer** na mensagem que aparece embaixo.
 - **Chaves Pix**: ficam no quadro ao lado do gráfico (e no botão "Copiar Pix" de cada acerto), mas só aparecem depois de entrar com a senha da família. Elas são lidas do quadro "Pix" da aba Jogos (coluna P = `Nome:`, coluna Q = chave); para mudar uma chave, mude lá.
 - **Regras**: as regras da Família Steam, com um resumo no topo. O texto fica em `index.html` (seção `id="regras"`); para mudar uma regra, edite lá.
+- **Histórico**: cada mudança feita pelo site (jogo adicionado, editado, excluído, quem pagou) fica registrada com data, hora e quem estava em "Eu sou". O registro também vai para a aba **Histórico** da planilha, criada sozinha na primeira mudança. Embaixo ficam as observações dos jogos e as correções de 28/11/2026.
 - **"Eu sou"**, no topo, destaca os seus jogos e mostra só os seus acertos.
 
 Tudo o que é alterado no site vai direto para a planilha do Google.

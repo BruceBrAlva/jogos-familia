@@ -27,6 +27,7 @@
   // ---------- estado ----------
   let PESSOAS = SNAP.pessoas.map(p => p.nome);
   let jogos = [];
+  let historico = null;          // mudanças registradas pela planilha (null = sem planilha ao vivo)
   let fonte = 'copia';          // 'copia' (data/dados.js) ou 'vivo' (planilha)
   let lidoEm = null;
   let senha = localStorage.getItem('senha') || '';
@@ -40,6 +41,7 @@
   function definirDados(d) {
     PESSOAS = (d.pessoas || []).map(p => typeof p === 'string' ? p : p.nome);
     jogos = d.jogos.map(j => ({ ...j, pagaram: j.pagaram || [], obs: j.obs || '' }));
+    historico = Array.isArray(d.historico) ? d.historico : null;
     calcular();
   }
 
@@ -95,7 +97,7 @@
   let fila = Promise.resolve();
 
   async function chamar(payload) {
-    const r = await fetch(API, { method: 'POST', body: JSON.stringify({ ...payload, senha }) });
+    const r = await fetch(API, { method: 'POST', body: JSON.stringify({ ...payload, senha, autor: eu }) });
     const j = await r.json();
     if (!j.ok) throw new Error(j.erro || 'Erro desconhecido');
     return j;
@@ -303,7 +305,11 @@
     if (location.hash !== '#' + aba) history.replaceState(null, '', '#' + aba);
   }
   $$('.abas button').forEach(b => b.addEventListener('click', () => irPara(b.dataset.aba)));
-  const abrirHash = () => { const h = location.hash.slice(1); if ($$('.aba').some(s => s.id === h)) irPara(h); };
+  const abrirHash = () => {
+    let h = location.hash.slice(1);
+    if (h === 'correcoes') h = 'historico'; // endereço antigo
+    if ($$('.aba').some(s => s.id === h)) irPara(h);
+  };
   window.addEventListener('hashchange', abrirHash);
   abrirHash();
 
@@ -718,17 +724,69 @@
     e.preventDefault(); abrirForm(null);
   });
 
-  // ---------- correções ----------
-  function renderCorrecoes() {
-    const grupos = [['aviso', 'Avisos da última importação'], ['historico', 'Correções feitas na planilha em 28/11/2026']];
-    const notas = jogos.filter(j => j.obs).sort((a, b) => (a.data || '').localeCompare(b.data || ''));
-    $('#lista-correcoes').innerHTML = grupos.map(([t, titulo]) => {
-      const itens = SNAP.correcoes.filter(c => c.tipo === t);
-      return itens.length ? `<div class="grupo"><h3>${esc(titulo)}</h3><ol>${itens.map(c => `<li>${esc(c.texto)}</li>`).join('')}</ol></div>` : '';
-    }).join('') + (notas.length ? `<div class="grupo"><h3>Observações dos jogos</h3><ol>${notas.map(j => `<li>${mesAno(j.data)} · ${esc(j.nome)}: ${esc(j.obs)}</li>`).join('')}</ol></div>` : '');
+  // ---------- histórico ----------
+  const DIAS = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
+  const diaLocal = d => new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10);
+  let histTodos = false;
+
+  function rotuloDia(iso) {
+    const hojeIso = hoje();
+    const ontem = new Date(); ontem.setDate(ontem.getDate() - 1);
+    if (iso === hojeIso) return 'Hoje';
+    if (iso === diaLocal(ontem)) return 'Ontem';
+    const d = new Date(iso + 'T12:00:00');
+    return `${DIAS[d.getDay()]}, ${+iso.slice(8)} de ${MESES[+iso.slice(5, 7) - 1]}.` + (iso.slice(0, 4) !== hojeIso.slice(0, 4) ? ' ' + iso.slice(0, 4) : '');
   }
 
-  function renderTudo() { renderSeletores(); renderStatus(); renderResumo(); renderPix(); renderAcertos(); renderJogos(); renderCorrecoes(); }
+  function renderHistorico() {
+    const el = $('#lista-historico');
+    if (!historico) {
+      el.innerHTML = `<p class="vazio">${API ? 'Carregando o histórico da planilha…' : 'O histórico aparece quando o site está ligado à planilha.'}</p>`;
+      return;
+    }
+    if (!historico.length) {
+      el.innerHTML = '<p class="vazio">Nenhuma mudança registrada ainda. A partir de agora, tudo o que for alterado pelo site aparece aqui.</p>';
+      return;
+    }
+    const LIMITE = 30;
+    const itens = histTodos ? historico : historico.slice(0, LIMITE);
+    const dias = [];
+    for (const h of itens) {
+      const d = h.quando ? new Date(h.quando) : null;
+      const dia = d ? diaLocal(d) : '';
+      if (!dias.length || dias[dias.length - 1].dia !== dia) dias.push({ dia, itens: [] });
+      dias[dias.length - 1].itens.push({ ...h, hora: d ? d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : '' });
+    }
+    el.innerHTML = dias.map(g => `
+      <div class="hist-dia">
+        <h3>${g.dia ? rotuloDia(g.dia) : 'Sem data'}</h3>
+        <ol class="hist-lista">${g.itens.map(h => `
+          <li class="${eu && h.quem === eu ? 'meu' : ''}">
+            <time>${h.hora}</time>
+            <span class="hist-txt">${esc(h.texto)}</span>
+            ${h.quem ? `<span class="hist-quem"><span class="ponto" style="--c:${cor(h.quem)}"></span>${esc(h.quem)}</span>` : ''}
+          </li>`).join('')}
+        </ol>
+      </div>`).join('')
+      + (historico.length > LIMITE ? `<button class="btn" id="btn-hist-mais">${histTodos ? 'Mostrar menos' : `Mostrar todas (${historico.length})`}</button>` : '');
+  }
+  $('#lista-historico').addEventListener('click', e => {
+    if (!e.target.closest('#btn-hist-mais')) return;
+    histTodos = !histTodos; renderHistorico();
+  });
+
+  // ---------- correções e observações ----------
+  function renderCorrecoes() {
+    const corr = SNAP.correcoes.filter(c => c.tipo === 'historico');
+    const avisos = SNAP.correcoes.filter(c => c.tipo === 'aviso');
+    const notas = jogos.filter(j => j.obs).sort((a, b) => (b.data || '').localeCompare(a.data || ''));
+    $('#lista-correcoes').innerHTML =
+      (notas.length ? `<div class="grupo"><h3>Observações dos jogos</h3><ol>${notas.map(j => `<li>${mesAno(j.data)} · <strong>${esc(j.nome)}</strong>: ${esc(j.obs)}</li>`).join('')}</ol></div>` : '')
+      + (avisos.length ? `<div class="grupo"><h3>Avisos da última importação</h3><ol>${avisos.map(c => `<li>${esc(c.texto)}</li>`).join('')}</ol></div>` : '')
+      + (corr.length ? `<details class="grupo"><summary>Correções feitas na planilha em 28/11/2026 (${corr.length})</summary><ol>${corr.map(c => `<li>${esc(c.texto)}</li>`).join('')}</ol></details>` : '');
+  }
+
+  function renderTudo() { renderSeletores(); renderStatus(); renderResumo(); renderPix(); renderAcertos(); renderJogos(); renderHistorico(); renderCorrecoes(); }
 
   // ---------- início ----------
   definirDados(SNAP);
