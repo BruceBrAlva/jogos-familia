@@ -35,6 +35,8 @@ Site: https://brucebralva.github.io/jogos-familia/
 
 Tudo o que é alterado no site vai direto para a planilha do Google.
 
+O site **se atualiza sozinho**: com a aba aberta, a cada 5 segundos ele pergunta à planilha se algo mudou (uma resposta pequena) e só baixa tudo de novo quando mudou — seja uma mudança de outra pessoa pelo site, seja uma edição feita direto no Google Sheets (essa pode levar alguns segundos a mais, o tempo do Google registrar a edição). Com a aba escondida ele não pergunta, e confere assim que você volta. Se uma janela estiver aberta (pagar, aprovar, editar), espera você fechar.
+
 ## Como o pagamento é guardado na planilha
 
 Na aba **Jogos**:

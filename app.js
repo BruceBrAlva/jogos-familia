@@ -36,6 +36,8 @@
   let modo = 'direto';
   let ord = { campo: 'data', dir: -1 };
   let salvando = 0;
+  let versao = null;             // "sinal" de mudança da planilha (ver vigiar())
+  let escritas = 0;              // quantas vezes este navegador gravou na planilha
 
   const podeEditar = () => !!API && !!senha && fonte === 'vivo';
 
@@ -44,6 +46,7 @@
     jogos = d.jogos.map(j => ({ ...j, pagaram: j.pagaram || [], obs: j.obs || '' }));
     historico = Array.isArray(d.historico) ? d.historico : null;
     recibos = Array.isArray(d.recibos) ? d.recibos : null;
+    if (d.versao) versao = d.versao;
     calcular();
   }
 
@@ -99,6 +102,7 @@
   let fila = Promise.resolve();
 
   async function chamar(payload) {
+    escritas++;
     const r = await fetch(API, { method: 'POST', body: JSON.stringify({ autor: eu, ...payload, senha }) });
     const j = await r.json();
     if (!j.ok) throw new Error(j.erro || 'Erro desconhecido');
@@ -1147,6 +1151,32 @@
   if (!PESSOAS.includes(eu)) eu = '';
   renderTudo();
   carregar();
-  // atualiza sozinho quando a aba volta a ficar visível
-  document.addEventListener('visibilitychange', () => { if (!document.hidden && API && !salvando) carregar(); });
+
+  // Atualiza sozinho: a cada 5 s pergunta à planilha só se algo mudou (resposta pequena)
+  // e baixa tudo de novo quando muda, seja pelo site de outra pessoa ou direto no Google Sheets.
+  // Não pergunta com a aba escondida, nem no meio de um salvamento ou com uma janela aberta.
+  const INTERVALO = 5000;
+  let vigiando = false;
+  async function vigiar() {
+    if (!API || fonte !== 'vivo' || vigiando || salvando || document.hidden) return;
+    if (document.querySelector('dialog[open]')) return;
+    vigiando = true;
+    try {
+      const j = await (await fetch(API + '?acao=mudou')).json();
+      if (!j.ok || !j.versao) return;
+      if (!versao) { versao = j.versao; return; }
+      if (j.versao === versao || salvando || document.querySelector('dialog[open]')) return;
+      const antes = escritas;
+      const r = await (await fetch(API + '?acao=listar')).json();
+      // falhou, ou você salvou algo enquanto baixava (a leitura pode estar velha): tenta na próxima
+      if (!r.ok || salvando || escritas !== antes) return;
+      lidoEm = new Date();
+      definirDados(r.dados);
+      renderTudo();
+    } catch (e) { /* sem internet agora: tenta de novo na próxima */ }
+    finally { vigiando = false; }
+  }
+  setInterval(vigiar, INTERVALO);
+  document.addEventListener('visibilitychange', vigiar);
+  window.addEventListener('focus', vigiar);
 })();

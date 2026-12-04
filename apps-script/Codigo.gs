@@ -4,6 +4,7 @@
  * Como instalar: veja o README do repositório (seção "Editar pelo site").
  *
  * GET  ?acao=listar               -> lista os jogos (não precisa de senha)
+ * GET  ?acao=mudou                -> só o "sinal" de mudança (o site pergunta a cada 5 s)
  * POST {senha, acao, ...}         -> altera a planilha (precisa da senha)
  *   acao = "verificar"            -> só confere a senha
  *   acao = "pix"                  -> chaves Pix do quadro "Pix" da aba Jogos
@@ -41,9 +42,25 @@ const NAO_COMPROU = 'Não comprou';
 function doGet(e) {
   return responder_(() => {
     const acao = (e && e.parameter && e.parameter.acao) || 'listar';
+    if (acao === 'mudou') return { versao: versao_() };
     if (acao !== 'listar') throw new Error('Ação inválida');
     return { dados: listar_() };
   });
+}
+
+// "Sinal" que muda sempre que a planilha muda: pelo site (marca no cache)
+// ou direto no Google Sheets (data de modificação do arquivo no Drive).
+// O site pergunta isso a cada poucos segundos e só baixa tudo de novo quando muda.
+function versao_() {
+  const site = CacheService.getScriptCache().get('mudou') || '0';
+  let arquivo = '';
+  try { arquivo = String(DriveApp.getFileById(PLANILHA_ID || planilha_().getId()).getLastUpdated().getTime()); }
+  catch (err) { /* sem acesso ao Drive: fica só com as mudanças feitas pelo site */ }
+  return site + '-' + arquivo;
+}
+
+function marcarMudanca_() {
+  CacheService.getScriptCache().put('mudou', String(Date.now()), 21600);
 }
 
 function doPost(e) {
@@ -72,6 +89,7 @@ function doPost(e) {
       }
       registrar_(feito, req.autor, pessoas_(aba));
       SpreadsheetApp.flush();
+      marcarMudanca_();
       return { dados: listar_() };
     } finally {
       lock.releaseLock();
@@ -116,6 +134,7 @@ function pessoas_(aba) {
 }
 
 function listar_() {
+  const versao = versao_(); // lido antes dos dados: se algo mudar no meio, o site percebe na próxima pergunta
   const aba = aba_();
   const pessoas = pessoas_(aba);
   const ultima = aba.getLastRow();
@@ -140,7 +159,7 @@ function listar_() {
       });
     });
   }
-  return { pessoas, jogos, historico: lerHistorico_(), recibos: listarRecibos_(), lidoEm: new Date().toISOString() };
+  return { pessoas, jogos, historico: lerHistorico_(), recibos: listarRecibos_(), versao, lidoEm: new Date().toISOString() };
 }
 
 // ---------- recibos: quem pagou manda o comprovante, quem recebeu confirma ----------
