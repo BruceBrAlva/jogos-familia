@@ -18,6 +18,7 @@ Site: https://brucebralva.github.io/jogos-familia/
   - Clicar em **Em aberto / Acertado** marca o jogo inteiro.
   - **✎** edita qualquer campo ou exclui o jogo.
   - Quase tudo tem **Desfazer** na mensagem que aparece embaixo.
+- **Chaves Pix**: ficam no quadro ao lado do gráfico (e no botão "Copiar Pix" de cada acerto), mas só aparecem depois de entrar com a senha da família. Elas são lidas do quadro "Pix" da aba Jogos (coluna P = `Nome:`, coluna Q = chave); para mudar uma chave, mude lá.
 - **"Eu sou"**, no topo, destaca os seus jogos e mostra só os seus acertos.
 
 Tudo o que é alterado no site vai direto para a planilha do Google.
@@ -57,7 +58,7 @@ Pronto: no site, clique em **Editar** e use a senha.
 
 **Se mudar o `Codigo.gs` depois:** Implantar → Gerenciar implantações → ✎ → Versão: **Nova versão** → Implantar. Assim o URL continua o mesmo.
 
-**Segurança:** qualquer pessoa pode *ver* os jogos (o site já é público), mas só quem tem a senha consegue *alterar*. Depois de 10 senhas erradas, o script bloqueia novas tentativas por 10 minutos. As chaves Pix nunca saem da planilha.
+**Segurança:** qualquer pessoa pode *ver* os jogos (o site já é público), mas só quem tem a senha consegue *alterar*. Depois de 10 senhas erradas, o script bloqueia novas tentativas por 10 minutos. As chaves Pix nunca vão para o GitHub: o Apps Script só as entrega a quem mandar a senha certa.
 
 ## Cópia de segurança dos dados
 

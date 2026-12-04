@@ -108,6 +108,14 @@ select:focus, input:focus, button:focus-visible { outline: 2px solid var(--acent
 .barra .v { font-size: .7rem; color: var(--fraco); white-space: nowrap; font-variant-numeric: tabular-nums; }
 .barra .m { font-size: .7rem; color: var(--fraco); white-space: nowrap; }
 
+/* gráfico + Pix lado a lado */
+.lado-a-lado { display: flex; flex-wrap: wrap; gap: 18px; align-items: flex-start; margin-bottom: 18px; }
+.lado-a-lado > .card { margin-bottom: 0; flex: 3 1 480px; min-width: 0; }
+.lado-a-lado > .card-pix { flex: 1 1 260px; }
+.pix-lista { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.pix-item.meu { border-color: var(--acento); }
+.pix-item .quem { font-weight: 500; }
+
 /* acertos */
 .seg { display: inline-flex; border: 1px solid var(--linha); border-radius: 8px; overflow: hidden; }
 .seg button { background: none; border: 0; padding: 6px 12px; cursor: pointer; color: var(--fraco); }

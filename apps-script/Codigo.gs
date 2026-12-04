@@ -6,6 +6,7 @@
  * GET  ?acao=listar               -> lista os jogos (não precisa de senha)
  * POST {senha, acao, ...}         -> altera a planilha (precisa da senha)
  *   acao = "verificar"            -> só confere a senha
+ *   acao = "pix"                  -> chaves Pix do quadro "Pix" da aba Jogos
  *   acao = "adicionar"            -> {jogo}
  *   acao = "editar"               -> {linha, nome, jogo}
  *   acao = "excluir"              -> {linha, nome}
@@ -25,6 +26,7 @@ const PLANILHA_ID = '';
 const ABA = 'Jogos';
 const COL = { nome: 1, data: 2, conta: 3, acertado: 4, primeiraPessoa: 5, preco: 12, dividido: 13, obs: 14, pagaram: 15 };
 const NUM_COLS = 15; // A..O
+const COL_PIX = 16;  // P (quadro "Pix")
 const COMPROU = 'Comprou';
 const NAO_COMPROU = 'Não comprou';
 
@@ -42,6 +44,7 @@ function doPost(e) {
     const req = JSON.parse((e && e.postData && e.postData.contents) || '{}');
     conferirSenha_(req.senha);
     if (req.acao === 'verificar') return {};
+    if (req.acao === 'pix') return { pix: lerPix_() };
 
     const lock = LockService.getScriptLock();
     lock.waitLock(20000);
@@ -125,6 +128,25 @@ function listar_() {
     });
   }
   return { pessoas, jogos, lidoEm: new Date().toISOString() };
+}
+
+// Chaves Pix: o quadro "Pix" da aba Jogos (coluna P = "Nome:", coluna Q = chave).
+// Só sai com a senha, porque o site é público.
+function lerPix_() {
+  const aba = aba_();
+  const ultima = aba.getLastRow();
+  if (ultima < 1) return [];
+  const linhas = aba.getRange(1, COL_PIX, ultima, 2).getDisplayValues();
+  const i = linhas.findIndex(r => String(r[0]).trim().toLowerCase() === 'pix');
+  if (i < 0) return [];
+  const pix = [];
+  for (let k = i + 1; k < linhas.length; k++) {
+    const pessoa = String(linhas[k][0]).trim().replace(/:$/, '');
+    if (!pessoa) break;
+    const chave = String(linhas[k][1]).trim();
+    if (chave) pix.push({ pessoa, chave });
+  }
+  return pix;
 }
 
 // A data vem como meia-noite no fuso da planilha; arredondar para a meia-noite

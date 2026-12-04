@@ -108,7 +108,54 @@
       toast('Não consegui ler a planilha agora. Mostrando a última cópia salva.');
     }
     renderTudo();
+    if (podeEditar() && !pix) carregarPix();
   }
+
+  // ---------- chaves Pix (só com a senha, porque o site é público) ----------
+  let pix = null;               // [{pessoa, chave}] depois de entrar
+  let pixCarregando = false;
+  const chavePix = p => pix && (pix.find(x => x.pessoa === p) || {}).chave;
+
+  async function carregarPix() {
+    if (!podeEditar() || pixCarregando) return;
+    pixCarregando = true; renderPix();
+    try { pix = (await chamar({ acao: 'pix' })).pix || []; }
+    catch (e) {
+      pix = null;
+      if (/senha/i.test(e.message)) { senha = ''; localStorage.removeItem('senha'); }
+      toast('Não consegui ler as chaves Pix: ' + e.message);
+    }
+    pixCarregando = false;
+    renderTudo();
+  }
+
+  function renderPix() {
+    const card = $('#card-pix');
+    card.hidden = !API;
+    if (!API) return;
+    if (pixCarregando) { $('#lista-pix').innerHTML = '<p class="dica">Carregando…</p>'; return; }
+    if (!podeEditar() || !pix) {
+      $('#lista-pix').innerHTML = '<p class="dica">As chaves ficam protegidas pela senha da família.</p><button class="btn" id="btn-ver-pix">Ver chaves Pix</button>';
+      return;
+    }
+    $('#lista-pix').innerHTML = pix.length
+      ? '<ul class="pix-lista">' + pix.map(x => `
+          <li class="pix-item ${x.pessoa === eu ? 'meu' : ''}">
+            <div><div class="quem">${esc(x.pessoa)}</div><div class="k">${esc(x.chave)}</div></div>
+            <button class="btn-pix" data-copiar="${esc(x.chave)}" aria-label="Copiar a chave Pix de ${esc(x.pessoa)}">Copiar</button>
+          </li>`).join('') + '</ul>'
+      : '<p class="vazio">Nenhuma chave no quadro "Pix" da planilha.</p>';
+  }
+
+  document.addEventListener('click', async e => {
+    const c = e.target.closest('[data-copiar]');
+    if (c) {
+      try { await navigator.clipboard.writeText(c.dataset.copiar); toast('Chave Pix copiada.'); }
+      catch { toast('Não consegui copiar. Selecione a chave e copie à mão.'); }
+      return;
+    }
+    if (e.target.closest('#btn-ver-pix')) { if (podeEditar()) carregarPix(); else pedirSenha(); }
+  });
 
   // Aplica a mudança na tela na hora e manda para a planilha (em fila, na ordem)
   function salvar(payload, mudarLocal, msg, desfazer) {
@@ -121,7 +168,7 @@
         definirDados(r.dados);
         if (msg) toast(msg, desfazer ? { texto: 'Desfazer', fn: desfazer } : null);
       } catch (e) {
-        if (/senha/i.test(e.message)) { senha = ''; localStorage.removeItem('senha'); }
+        if (/senha/i.test(e.message)) { senha = ''; pix = null; localStorage.removeItem('senha'); }
         toast('Não salvou: ' + e.message);
         await carregar();
       } finally {
@@ -205,7 +252,7 @@
   }
 
   $('#btn-editar').addEventListener('click', () => {
-    if (podeEditar()) { senha = ''; localStorage.removeItem('senha'); renderTudo(); toast('Você saiu da edição.'); return; }
+    if (podeEditar()) { senha = ''; pix = null; localStorage.removeItem('senha'); renderTudo(); toast('Você saiu da edição.'); return; }
     pedirSenha();
   });
 
@@ -231,6 +278,7 @@
       $('#dlg-senha').close();
       renderTudo();
       toast('Pronto, você pode editar.');
+      carregarPix();
       const depois = $('#dlg-senha')._depois; if (depois) depois();
     } catch (err) {
       senha = '';
@@ -324,10 +372,12 @@
           </ul>
         </details>` : '';
       const btn = a.jogos && podeEditar() ? `<button class="btn btn-ok" data-acerto="${i}">Pago</button>` : '';
+      const ch = chavePix(a.para);
+      const btnPix = ch ? `<button class="btn-pix" data-copiar="${esc(ch)}" title="${esc(ch)}">Copiar Pix de ${esc(a.para)}</button>` : '';
       return `<div class="acerto ${eu && (a.de === eu || a.para === eu) ? 'meu' : ''}">
         <div class="acerto-linha">
           <div><span class="quem">${esc(a.de)}</span><span class="seta">paga para</span><span class="quem">${esc(a.para)}</span></div>
-          <div class="acerto-linha"><span class="valor">${R$(a.valor)}</span>${btn}</div>
+          <div class="acerto-linha"><span class="valor">${R$(a.valor)}</span>${btnPix}${btn}</div>
         </div>${det}</div>`;
     }).join('');
   }
@@ -506,7 +556,7 @@
     }).join('') + (notas.length ? `<div class="grupo"><h3>Observações dos jogos</h3><ol>${notas.map(j => `<li>${mesAno(j.data)} · ${esc(j.nome)}: ${esc(j.obs)}</li>`).join('')}</ol></div>` : '');
   }
 
-  function renderTudo() { renderSeletores(); renderStatus(); renderResumo(); renderAcertos(); renderJogos(); renderCorrecoes(); }
+  function renderTudo() { renderSeletores(); renderStatus(); renderResumo(); renderPix(); renderAcertos(); renderJogos(); renderCorrecoes(); }
 
   // ---------- início ----------
   definirDados(SNAP);
