@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Jogos da Família</title>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎮</text></svg>">
-  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="styles.css?v=202612041305">
 </head>
 <body>
   <header class="topo">
@@ -27,7 +27,7 @@
     </div>
     <nav class="abas" role="tablist">
       <button role="tab" data-aba="resumo" aria-selected="true">Resumo</button>
-      <button role="tab" data-aba="acertos">Acertos</button>
+      <button role="tab" data-aba="acertos">Acertos <span class="badge" id="badge-acertos" hidden></span></button>
       <button role="tab" data-aba="jogos">Jogos</button>
       <button role="tab" data-aba="regras">Regras</button>
       <button role="tab" data-aba="correcoes">Correções</button>
@@ -61,7 +61,11 @@
             <h2>Gasto por mês</h2>
             <p class="dica" id="dica-meses"></p>
           </div>
-          <div class="grafico" id="grafico"></div>
+          <div class="leg-grafico" id="leg-grafico" role="group" aria-label="Pessoas no gráfico"></div>
+          <div class="grafico-wrap">
+            <div class="grafico" id="grafico"></div>
+            <div class="dica-grafico" id="dica-grafico" role="tooltip" hidden></div>
+          </div>
         </div>
 
         <aside class="card card-pix" id="card-pix" hidden>
@@ -89,12 +93,16 @@
     <!-- JOGOS -->
     <section id="jogos" class="aba">
       <div class="card">
+        <div class="jogos-topo">
+          <div class="atalhos" id="atalhos" role="group" aria-label="Atalhos de filtro"></div>
+          <button id="btn-novo" class="btn btn-primario" title="Atalho: N">+ Adicionar jogo</button>
+        </div>
         <div class="filtros">
           <input id="busca" type="search" placeholder="Buscar jogo…" aria-label="Buscar jogo">
-          <select id="f-pessoa" aria-label="Participante"><option value="">Qualquer participante</option></select>
-          <select id="f-conta" aria-label="Conta"><option value="">Qualquer conta</option></select>
+          <select id="f-pessoa" aria-label="Participante"><option value="">Participante</option></select>
+          <select id="f-conta" aria-label="Conta"><option value="">Conta</option></select>
           <select id="f-status" aria-label="Situação">
-            <option value="">Qualquer situação</option>
+            <option value="">Situação</option>
             <option value="aberto">Em aberto</option>
             <option value="acertado">Acertado</option>
           </select>
@@ -103,7 +111,11 @@
             <option value="dividido">Só divididos</option>
             <option value="sozinho">Só sozinho</option>
           </select>
-          <button id="btn-novo" class="btn btn-primario" title="Atalho: N">+ Adicionar jogo</button>
+          <select id="f-idade" aria-label="Idade da compra" title="Regra 3.1: com mais de 1 ano de compra o jogo fica livre para todos">
+            <option value="">Idade da compra</option>
+            <option value="livre">Livres (mais de 1 ano)</option>
+            <option value="novo">Com menos de 1 ano</option>
+          </select>
         </div>
         <p class="dica legenda" id="legenda"></p>
         <div class="tabela-wrap">
@@ -288,8 +300,9 @@
 
   <div id="toast" class="toast" role="status" aria-live="polite"><span id="toast-msg"></span><button id="toast-acao" class="toast-acao" hidden></button></div>
 
-  <script src="data/config.js"></script>
-  <script src="data/dados.js"></script>
-  <script src="app.js"></script>
+  <!-- ?v= muda a cada publicação (node scripts/versao.js) para o navegador não misturar arquivo novo com antigo -->
+  <script src="data/config.js?v=202612041305"></script>
+  <script src="data/dados.js?v=202612041305"></script>
+  <script src="app.js?v=202612041305"></script>
 </body>
 </html>

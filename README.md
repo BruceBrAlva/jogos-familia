@@ -9,10 +9,15 @@ Site: https://brucebralva.github.io/jogos-familia/
 ## O que o site faz
 
 - **Resumo**: total gasto, quanto cada um gastou (a sua parte), quanto pagou na própria conta e o saldo em aberto.
+  - Clicar no nome de uma pessoa abre a aba Jogos filtrada por ela.
+  - O gráfico **Gasto por mês** mostra a parte de cada pessoa em cores. Passar o mouse numa barra mostra o detalhe do mês; passar o mouse (ou clicar) num nome da legenda destaca a pessoa e mostra o total dela.
+  - O quadro **Em aberto** leva direto para os acertos.
 - **Acertos**: quem paga quem e quanto.
   - *Por jogo*: cada um paga o dono da conta, já descontando o que um deve ao outro. No modo edição, o botão **Pago** marca de uma vez todos os jogos daquele acerto.
   - *Menos transferências*: junta os saldos e chega no menor número de Pix.
-- **Jogos**: lista com busca, filtros e ordenação. No modo edição:
+  - **Copiar mensagem** gera um texto pronto para o WhatsApp (com o Pix, se você tiver entrado com a senha).
+  - O número na aba mostra quantos acertos estão pendentes.
+- **Jogos**: lista com busca, filtros e ordenação. Os botões no topo (Em aberto, Livres, Menos de 1 ano, Divididos) filtram com um clique. Jogos com mais de 1 ano de compra ganham a etiqueta **livre** (regra 3.1). No modo edição:
   - **+ Adicionar jogo** (ou a tecla **N**) abre o formulário.
   - Clicar no **nome de uma pessoa** marca se ela já pagou a parte dela naquele jogo.
   - Clicar em **Em aberto / Acertado** marca o jogo inteiro.
@@ -61,6 +66,10 @@ Pronto: no site, clique em **Editar** e use a senha.
 
 **Segurança:** qualquer pessoa pode *ver* os jogos (o site já é público), mas só quem tem a senha consegue *alterar*. Depois de 10 senhas erradas, o script bloqueia novas tentativas por 10 minutos. As chaves Pix nunca vão para o GitHub: o Apps Script só as entrega a quem mandar a senha certa.
 
+## Publicar uma mudança no site
+
+Depois de mudar `styles.css` ou `app.js`, rode `node scripts/versao.js` antes do commit. Ele atualiza o `?v=` dos arquivos no `index.html`, para o navegador de todo mundo baixar os arquivos novos juntos.
+
 ## Cópia de segurança dos dados
 
 Se o Apps Script estiver fora do ar, o site mostra a última cópia salva em `data/dados.js` (só leitura). Para atualizar essa cópia:
@@ -78,4 +87,5 @@ Se o Apps Script estiver fora do ar, o site mostra a última cópia salva em `da
 | `data/config.js` | Endereço do Apps Script |
 | `data/dados.js` | Cópia dos dados para quando a planilha não responde |
 | `scripts/importar.js` | Gera `data/dados.js` a partir da planilha baixada |
+| `scripts/versao.js` | Atualiza o número de versão dos arquivos antes de publicar |
 | `scripts/servir.js` | Servidor local opcional (`node scripts/servir.js` → http://localhost:8080) |

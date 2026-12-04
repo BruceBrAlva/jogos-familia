@@ -17,6 +17,12 @@
   const hoje = () => { const d = new Date(); return new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10); };
   const lerPreco = s => { s = String(s).trim().replace(/[R$\s]/g, ''); if (s.includes(',')) s = s.replace(/\./g, '').replace(',', '.'); return s === '' ? NaN : Number(s); };
   const precoTexto = v => v.toFixed(2).replace('.', ',');
+  const dataBR = iso => iso ? iso.split('-').reverse().join('/') : '';
+  // cor fixa de cada pessoa (pela ordem das colunas da planilha), igual no gráfico e na tabela
+  const cor = p => `var(--p${(Math.max(PESSOAS.indexOf(p), 0) % 7) + 1})`;
+  // regra 3.1: com mais de 1 ano de compra o jogo fica livre para todos
+  const corteLivre = () => { const d = new Date(); d.setFullYear(d.getFullYear() - 1); return new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10); };
+  const livre = j => !!j.data && j.data < corteLivre();
 
   // ---------- estado ----------
   let PESSOAS = SNAP.pessoas.map(p => p.nome);
@@ -133,6 +139,7 @@
     const card = $('#card-pix');
     card.hidden = !API;
     if (!API) return;
+    card.classList.toggle('trancado', !(podeEditar() && pix));
     if (pixCarregando) { $('#lista-pix').innerHTML = '<p class="dica">Carregando…</p>'; return; }
     if (!podeEditar() || !pix) {
       $('#lista-pix').innerHTML = '<p class="dica">As chaves ficam protegidas pela senha da família.</p><button class="btn" id="btn-ver-pix">Ver chaves Pix</button>';
@@ -147,13 +154,14 @@
       : '<p class="vazio">Nenhuma chave no quadro "Pix" da planilha.</p>';
   }
 
-  document.addEventListener('click', async e => {
+  async function copiar(texto, ok) {
+    try { await navigator.clipboard.writeText(texto); toast(ok); }
+    catch { toast('Não consegui copiar. Selecione o texto e copie à mão.'); }
+  }
+
+  document.addEventListener('click', e => {
     const c = e.target.closest('[data-copiar]');
-    if (c) {
-      try { await navigator.clipboard.writeText(c.dataset.copiar); toast('Chave Pix copiada.'); }
-      catch { toast('Não consegui copiar. Selecione a chave e copie à mão.'); }
-      return;
-    }
+    if (c) { copiar(c.dataset.copiar, 'Chave Pix copiada.'); return; }
     if (e.target.closest('#btn-ver-pix')) { if (podeEditar()) carregarPix(); else pedirSenha(); }
   });
 
@@ -227,7 +235,7 @@
     const val = sel.value || eu;
     sel.innerHTML = '<option value="">Todo mundo</option>' + PESSOAS.map(p => `<option>${esc(p)}</option>`).join('');
     sel.value = PESSOAS.includes(val) ? val : '';
-    for (const [id, vazio] of [['#f-pessoa', 'Qualquer participante'], ['#f-conta', 'Qualquer conta']]) {
+    for (const [id, vazio] of [['#f-pessoa', 'Participante'], ['#f-conta', 'Conta']]) {
       const s = $(id), v = s.value;
       s.innerHTML = `<option value="">${vazio}</option>` + PESSOAS.map(p => `<option>${esc(p)}</option>`).join('');
       s.value = v;
@@ -308,42 +316,158 @@
       { rot: 'Jogos', val: jogos.length, det: `${divididos.length} divididos` },
       { rot: 'Total gasto', val: R$(total), det: `média de ${R$(total / (jogos.length || 1))} por jogo` },
       { rot: 'Economia dividindo', val: R$(divididos.reduce((s, j) => s + j.preco * (j.participantes.length - 1), 0)), det: 'o que se pagaria comprando cada um o seu' },
-      { rot: 'Em aberto', val: R$(emAberto), det: `${jogos.filter(j => j.aberto).length} jogo(s) com alguém devendo` },
+      { rot: 'Em aberto', val: R$(emAberto), det: `${jogos.filter(j => j.aberto).length} jogo(s) com alguém devendo · ver acertos →`, ir: 'acertos' },
     ];
-    if (eu) kpis.splice(1, 0, { rot: `Saldo de ${eu}`, val: `<span class="${sinal(saldo[eu])}">${R$(saldo[eu])}</span>`, det: saldo[eu] > 0.005 ? 'tem a receber' : saldo[eu] < -0.005 ? 'tem a pagar' : 'tudo certo' });
-    $('#kpis').innerHTML = kpis.map(k => `<div class="kpi"><div class="rot">${esc(k.rot)}</div><div class="val">${k.val}</div><div class="det">${esc(k.det)}</div></div>`).join('');
+    if (eu) kpis.splice(1, 0, { rot: `Saldo de ${eu}`, val: `<span class="${sinal(saldo[eu])}">${R$(saldo[eu])}</span>`, det: saldo[eu] > 0.005 ? 'tem a receber' : saldo[eu] < -0.005 ? 'tem a pagar' : 'tudo certo', ir: 'acertos' });
+    $('#kpis').innerHTML = kpis.map(k => {
+      const dentro = `<div class="rot">${esc(k.rot)}</div><div class="val">${k.val}</div><div class="det">${esc(k.det)}</div>`;
+      return k.ir ? `<a class="kpi kpi-link" href="#${k.ir}">${dentro}</a>` : `<div class="kpi">${dentro}</div>`;
+    }).join('');
 
-    $('#tab-pessoas tbody').innerHTML = PESSOAS.map(p => {
+    const linhas = PESSOAS.map(p => {
       const meus = jogos.filter(j => j.participantes.includes(p));
       return { p, n: meus.length, div: meus.filter(j => j.participantes.length > 1).length,
         parte: meus.reduce((s, j) => s + j.cota, 0), pagou: jogos.filter(j => j.conta === p).reduce((s, j) => s + j.preco, 0), saldo: saldo[p] };
-    }).sort((a, b) => b.parte - a.parte).map(l => `
-      <tr class="${l.p === eu ? 'destaque' : ''}">
-        <td class="nome-jogo">${esc(l.p)}</td><td class="num">${l.n}</td><td class="num">${l.div}</td>
-        <td class="num">${R$(l.parte)}</td><td class="num">${R$(l.pagou)}</td>
+    }).sort((a, b) => b.parte - a.parte);
+    const maxParte = Math.max(...linhas.map(l => l.parte), 1);
+    $('#tab-pessoas tbody').innerHTML = linhas.map(l => `
+      <tr class="${l.p === eu ? 'destaque' : ''}" data-p="${esc(l.p)}">
+        <td class="nome-jogo"><button class="link-pessoa" data-ver="${esc(l.p)}" title="Ver os jogos de ${esc(l.p)}"><span class="ponto" style="--c:${cor(l.p)}"></span>${esc(l.p)}</button></td>
+        <td class="num">${l.n}</td><td class="num">${l.div}</td>
+        <td class="num"><div class="com-barra"><span>${R$(l.parte)}</span><span class="mini" style="--w:${(l.parte / maxParte * 100).toFixed(1)}%;--c:${cor(l.p)}"></span></div></td>
+        <td class="num">${R$(l.pagou)}</td>
         <td class="num ${sinal(l.saldo)}">${l.saldo > 0.005 ? '+' : ''}${R$(l.saldo)}</td>
       </tr>`).join('');
 
-    const porMes = {};
-    for (const j of jogos) {
-      if (!j.data || (eu && !j.participantes.includes(eu))) continue;
-      const k = j.data.slice(0, 7);
-      porMes[k] = (porMes[k] || 0) + (eu ? j.cota : j.preco);
-    }
+    renderGrafico();
+  }
+
+  // clicar numa pessoa da tabela abre a aba Jogos filtrada por ela; passar o mouse destaca no gráfico
+  $('#tab-pessoas').addEventListener('click', e => {
+    const b = e.target.closest('[data-ver]'); if (!b) return;
+    limparFiltros();
+    $('#f-pessoa').value = b.dataset.ver;
+    renderJogos();
+    irPara('jogos');
+    window.scrollTo({ top: 0 });
+  });
+  $('#tab-pessoas').addEventListener('mouseover', e => { const tr = e.target.closest('tr[data-p]'); if (tr) destacar(tr.dataset.p); });
+  $('#tab-pessoas').addEventListener('mouseleave', () => destacar(null));
+
+  // ---------- gráfico: parte de cada um por mês (barras empilhadas) ----------
+  let dadosMes = {}, mesesGrafico = [], totaisGrafico = {};
+  let focoFixo = null;     // pessoa fixada com clique na legenda
+  let focoAtual = null;
+  let mexeuGrafico = false;
+
+  function renderGrafico() {
+    const g = $('#grafico');
     const datas = jogos.map(j => j.data).filter(Boolean).sort();
-    if (!datas.length) { $('#grafico').innerHTML = ''; return; }
+    if (!datas.length) { g.innerHTML = ''; $('#leg-grafico').innerHTML = ''; return; }
     const ini = datas[0].slice(0, 7), fim = datas[datas.length - 1].slice(0, 7);
     const meses = [];
     for (let [y, m] = ini.split('-').map(Number); `${y}-${String(m).padStart(2, '0')}` <= fim; m === 12 ? (y++, m = 1) : m++) meses.push(`${y}-${String(m).padStart(2, '0')}`);
-    const max = Math.max(...meses.map(k => porMes[k] || 0), 1);
-    $('#dica-meses').textContent = eu ? `Parte de ${eu} em cada mês` : 'Preço cheio dos jogos comprados em cada mês';
-    $('#grafico').innerHTML = meses.map(k => {
-      const v = porMes[k] || 0;
-      return `<div class="barra" title="${mesAno(k)}: ${R$(v)}"><span class="v">${v ? Math.round(v) : ''}</span>
-        <div class="b" style="height:${(v / max) * 160}px"></div>
-        <span class="m">${MESES[+k.slice(5) - 1]}${k.slice(5) === '01' || k === meses[0] ? '<br>' + k.slice(2, 4) : '<br>&nbsp;'}</span></div>`;
+    mesesGrafico = meses;
+    dadosMes = {};
+    for (const k of meses) dadosMes[k] = { total: 0, por: {}, jogos: [] };
+    for (const j of jogos) {
+      const d = j.data && dadosMes[j.data.slice(0, 7)];
+      if (!d) continue;
+      const quem = eu ? j.participantes.filter(p => p === eu) : j.participantes;
+      if (!quem.length) continue;
+      d.jogos.push(j);
+      for (const p of quem) { d.por[p] = (d.por[p] || 0) + j.cota; d.total += j.cota; }
+    }
+    totaisGrafico = {};
+    for (const p of PESSOAS) totaisGrafico[p] = meses.reduce((s, k) => s + (dadosMes[k].por[p] || 0), 0);
+
+    const ordem = eu ? [eu] : PESSOAS;
+    const max = Math.max(...meses.map(k => dadosMes[k].total), 1);
+    const H = 160;
+    const ultimo = meses[meses.length - 1];
+    const maior = meses.reduce((a, k) => dadosMes[k].total > dadosMes[a].total ? k : a, meses[0]);
+    g.innerHTML = meses.map(k => {
+      const d = dadosMes[k], mm = k.slice(5);
+      const marco = ['01', '04', '07', '10'].includes(mm) || k === meses[0] || k === ultimo;
+      const segs = ordem.filter(p => d.por[p] > 0.004)
+        .map(p => `<span class="seg-p" data-p="${esc(p)}" style="height:${(d.por[p] / max * H).toFixed(1)}px;background:${cor(p)}"></span>`).join('');
+      // rótulo só no mês mais alto e no último, o resto aparece ao passar o mouse
+      const rotulo = (k === maior || k === ultimo) && d.total ? 'R$ ' + Math.round(d.total) : '';
+      return `<div class="barra${marco ? ' marco' : ''}" data-k="${k}" tabindex="0" aria-label="${mesAno(k)}: ${R$(d.total)}">
+        <span class="v">${rotulo}</span>
+        <div class="pilha">${segs}</div>
+        <span class="m">${MESES[+mm - 1]}${mm === '01' || k === meses[0] ? '<br>' + k.slice(0, 4) : '<br>&nbsp;'}</span></div>`;
     }).join('');
+
+    if (focoFixo && (eu || !PESSOAS.includes(focoFixo))) focoFixo = null;
+    $('#leg-grafico').innerHTML = eu ? '' : PESSOAS.map(p => `
+      <button class="leg-item${focoFixo === p ? ' ativo' : ''}" data-p="${esc(p)}" aria-pressed="${focoFixo === p}" title="Clique para fixar o destaque">
+        <span class="ponto" style="--c:${cor(p)}"></span>${esc(p)}<span class="leg-val">${R$(totaisGrafico[p])}</span>
+      </button>`).join('');
+    destacar(null);
+    ajustarGrafico();
   }
+
+  // cabe na tela quando dá; se não couber, rola e abre no mês mais recente
+  function ajustarGrafico() {
+    const g = $('#grafico');
+    if (!g.clientWidth) return;
+    const n = g.children.length || 1;
+    g.classList.toggle('compacto', g.clientWidth / n < 34);
+    if (!mexeuGrafico) g.scrollLeft = g.scrollWidth;
+  }
+  new ResizeObserver(ajustarGrafico).observe($('#grafico'));
+  // depois que a pessoa rola o gráfico na mão, ele para de voltar sozinho para o fim
+  ['wheel', 'touchstart', 'pointerdown', 'keydown'].forEach(ev => $('#grafico').addEventListener(ev, () => { mexeuGrafico = true; }, { passive: true }));
+
+  function destacar(p) {
+    focoAtual = p || focoFixo || null;
+    $$('#grafico .seg-p').forEach(s => s.classList.toggle('apagado', !!focoAtual && s.dataset.p !== focoAtual));
+    $$('#leg-grafico .leg-item').forEach(b => {
+      b.classList.toggle('apagado', !!focoAtual && b.dataset.p !== focoAtual);
+      b.classList.toggle('ativo', b.dataset.p === focoFixo);
+      b.classList.toggle('foco', b.dataset.p === focoAtual);
+      b.setAttribute('aria-pressed', b.dataset.p === focoFixo);
+    });
+    $('#dica-meses').textContent = eu ? `Parte de ${eu} em cada mês`
+      : focoAtual ? `${focoAtual}: ${R$(totaisGrafico[focoAtual] || 0)} no período, somando a parte de cada jogo`
+      : 'Parte de cada um nos jogos de cada mês';
+  }
+
+  const leg = $('#leg-grafico');
+  leg.addEventListener('mouseover', e => { const b = e.target.closest('.leg-item'); if (b) destacar(b.dataset.p); });
+  leg.addEventListener('focusin', e => { const b = e.target.closest('.leg-item'); if (b) destacar(b.dataset.p); });
+  leg.addEventListener('mouseleave', () => destacar(null));
+  leg.addEventListener('focusout', () => destacar(null));
+  leg.addEventListener('click', e => {
+    const b = e.target.closest('.leg-item'); if (!b) return;
+    focoFixo = focoFixo === b.dataset.p ? null : b.dataset.p;
+    destacar(b.dataset.p);
+  });
+
+  function mostrarDica(barra, pSeg) {
+    const k = barra.dataset.k, d = dadosMes[k], t = $('#dica-grafico');
+    if (!d) return;
+    const pessoas = Object.entries(d.por).sort((a, b) => b[1] - a[1]);
+    const nomes = d.jogos.map(j => j.nome);
+    const realce = pSeg || focoAtual;
+    t.innerHTML = `<div class="dg-topo"><strong>${mesAno(k)}</strong><span>${R$(d.total)}</span></div>` + (d.total
+      ? (eu ? '' : `<ul>${pessoas.map(([p, v]) => `<li class="${realce && realce !== p ? 'apagado' : ''}${realce === p ? ' aqui' : ''}"><span class="ponto" style="--c:${cor(p)}"></span><span>${esc(p)}</span><span>${R$(v)}</span></li>`).join('')}</ul>`)
+        + `<div class="dg-jogos">${nomes.slice(0, 4).map(esc).join(' · ')}${nomes.length > 4 ? ` e mais ${nomes.length - 4}` : ''}</div>`
+      : '<div class="dg-jogos">Nenhum jogo neste mês</div>');
+    t.hidden = false;
+    const wrap = barra.closest('.grafico-wrap').getBoundingClientRect(), b = barra.getBoundingClientRect();
+    const meio = b.left + b.width / 2 - wrap.left;
+    let x = meio < wrap.width / 2 ? b.right - wrap.left + 8 : b.left - wrap.left - t.offsetWidth - 8;
+    t.style.left = Math.max(0, Math.min(x, wrap.width - t.offsetWidth)) + 'px';
+  }
+  const esconderDica = () => { $('#dica-grafico').hidden = true; };
+  const graf = $('#grafico');
+  graf.addEventListener('mouseover', e => { const b = e.target.closest('.barra'); if (b) mostrarDica(b, e.target.closest('.seg-p')?.dataset.p); });
+  graf.addEventListener('focusin', e => { const b = e.target.closest('.barra'); if (b) mostrarDica(b); });
+  graf.addEventListener('mouseleave', esconderDica);
+  graf.addEventListener('focusout', esconderDica);
+  graf.addEventListener('scroll', esconderDica);
 
   // ---------- acertos ----------
   $$('.seg button').forEach(b => b.addEventListener('click', () => {
@@ -356,6 +480,11 @@
   function renderAcertos() {
     listaAcertos = modo === 'direto' ? acertosDiretos() : acertosSimplificados();
     if (eu) listaAcertos = listaAcertos.filter(a => a.de === eu || a.para === eu);
+    // contador na aba: quantos acertos estão pendentes (de quem você escolheu em "Eu sou", ou de todos)
+    const pend = acertosDiretos().filter(a => !eu || a.de === eu || a.para === eu).length;
+    const badge = $('#badge-acertos');
+    badge.hidden = !pend; badge.textContent = pend;
+    badge.title = `${pend} acerto(s) pendente(s)`;
     $('#dica-modo').textContent = modo === 'direto'
       ? 'Cada um paga direto para o dono da conta de cada jogo, com o que um deve ao outro já descontado.' + (podeEditar() ? ' Quando o Pix cair, clique em "Pago" e os jogos são marcados na planilha.' : '')
       : 'Junta todos os saldos e chega no menor número de Pix. Para marcar como pago, use o modo "Por jogo" ou a aba Jogos.';
@@ -374,15 +503,33 @@
       const btn = a.jogos && podeEditar() ? `<button class="btn btn-ok" data-acerto="${i}">Pago</button>` : '';
       const ch = chavePix(a.para);
       const btnPix = ch ? `<button class="btn-pix" data-copiar="${esc(ch)}" title="${esc(ch)}">Copiar Pix de ${esc(a.para)}</button>` : '';
+      const btnMsg = `<button class="btn-pix" data-msg="${i}" title="Texto pronto para mandar no WhatsApp">Copiar mensagem</button>`;
       return `<div class="acerto ${eu && (a.de === eu || a.para === eu) ? 'meu' : ''}">
         <div class="acerto-linha">
           <div><span class="quem">${esc(a.de)}</span><span class="seta">paga para</span><span class="quem">${esc(a.para)}</span></div>
-          <div class="acerto-linha"><span class="valor">${R$(a.valor)}</span>${btnPix}${btn}</div>
+          <div class="acerto-linha"><span class="valor">${R$(a.valor)}</span>${btnMsg}${btnPix}${btn}</div>
         </div>${det}</div>`;
     }).join('');
   }
 
+  function mensagem(a) {
+    const linhas = [`Oi, ${a.de}! Deu ${R$(a.valor)} para ${a.para}.`];
+    if (a.jogos) {
+      for (const j of a.jogos) linhas.push(`• ${j.nome} (${mesAno(j.data)}): ${R$(j.cota)}`);
+      for (const j of a.contra) linhas.push(`• menos ${j.nome} (${mesAno(j.data)}), que ${a.para} te deve: -${R$(j.cota)}`);
+    } else linhas.push('(acerto geral, juntando todos os saldos)');
+    const ch = chavePix(a.para);
+    if (ch) linhas.push(`Pix de ${a.para}: ${ch}`);
+    return linhas.join('\n');
+  }
+
   $('#lista-acertos').addEventListener('click', e => {
+    const m = e.target.closest('[data-msg]');
+    if (m) {
+      const a = listaAcertos[+m.dataset.msg];
+      copiar(mensagem(a), chavePix(a.para) ? 'Mensagem copiada, com o Pix.' : 'Mensagem copiada. Entre com a senha para incluir o Pix.');
+      return;
+    }
     const b = e.target.closest('[data-acerto]'); if (!b) return;
     const a = listaAcertos[+b.dataset.acerto];
     const itens = [...a.jogos.map(j => ({ jogo: j, pessoa: a.de, pago: true })), ...a.contra.map(j => ({ jogo: j, pessoa: a.para, pago: true }))];
@@ -390,7 +537,30 @@
   });
 
   // ---------- jogos ----------
-  ['#busca', '#f-pessoa', '#f-conta', '#f-status', '#f-tipo'].forEach(s => $(s).addEventListener('input', renderJogos));
+  const FILTROS = ['#busca', '#f-pessoa', '#f-conta', '#f-status', '#f-tipo', '#f-idade'];
+  FILTROS.forEach(s => $(s).addEventListener('input', renderJogos));
+  function limparFiltros() { FILTROS.forEach(s => { $(s).value = ''; }); }
+
+  // atalhos: botões que ligam/desligam um valor dos filtros
+  const ATALHOS = [
+    ['#f-status', 'aberto', 'Em aberto', j => !!j.aberto],
+    ['#f-idade', 'livre', 'Livres', livre],
+    ['#f-idade', 'novo', 'Menos de 1 ano', j => !livre(j)],
+    ['#f-tipo', 'dividido', 'Divididos', j => j.participantes.length > 1],
+  ];
+  function renderAtalhos() {
+    const algum = FILTROS.some(s => $(s).value);
+    $('#atalhos').innerHTML = ATALHOS.map(([s, v, txt, f], i) =>
+      `<button class="atalho" data-at="${i}" aria-pressed="${$(s).value === v}">${txt} <span class="qtd">${jogos.filter(f).length}</span></button>`).join('')
+      + (algum ? '<button class="atalho limpar" data-limpar>Limpar filtros</button>' : '');
+  }
+  $('#atalhos').addEventListener('click', e => {
+    if (e.target.closest('[data-limpar]')) { limparFiltros(); renderJogos(); return; }
+    const b = e.target.closest('[data-at]'); if (!b) return;
+    const [s, v] = ATALHOS[+b.dataset.at];
+    $(s).value = $(s).value === v ? '' : v;
+    renderJogos();
+  });
   $$('#tab-jogos th[data-ord]').forEach(th => th.addEventListener('click', () => {
     const c = th.dataset.ord;
     ord = { campo: c, dir: ord.campo === c ? -ord.dir : (c === 'nome' || c === 'conta' ? 1 : -1) };
@@ -400,10 +570,12 @@
   let visiveis = [];
   function renderJogos() {
     const q = semAcento($('#busca').value.trim());
-    const fp = $('#f-pessoa').value, fc = $('#f-conta').value, fs = $('#f-status').value, ft = $('#f-tipo').value;
+    const fp = $('#f-pessoa').value, fc = $('#f-conta').value, fs = $('#f-status').value, ft = $('#f-tipo').value, fi = $('#f-idade').value;
     visiveis = jogos.filter(j =>
       (!q || semAcento(j.nome).includes(q)) && (!fp || j.participantes.includes(fp)) && (!fc || j.conta === fc) &&
-      (!fs || (fs === 'aberto') === !!j.aberto) && (!ft || (ft === 'dividido') === (j.participantes.length > 1)));
+      (!fs || (fs === 'aberto') === !!j.aberto) && (!ft || (ft === 'dividido') === (j.participantes.length > 1)) &&
+      (!fi || (fi === 'livre') === livre(j)));
+    renderAtalhos();
     const { campo, dir } = ord;
     visiveis.sort((a, b) => {
       const x = a[campo] ?? '', y = b[campo] ?? '';
@@ -431,8 +603,8 @@
         : ed ? `<button class="tag ${j.aberto ? 'aberto' : 'acertado'}" data-acertar="${i}" title="${j.aberto ? 'Marcar que todos pagaram' : 'Voltar para em aberto'}">${j.aberto ? 'Em aberto' : 'Acertado'}</button>`
         : `<span class="tag ${j.aberto ? 'aberto' : 'acertado'}">${j.aberto ? 'Em aberto' : 'Acertado'}</span>`;
       return `<tr class="${eu && j.participantes.includes(eu) ? 'destaque' : ''}">
-        <td class="nome-jogo">${esc(j.nome)}${j.obs ? `<div class="obs">${esc(j.obs)}</div>` : ''}</td>
-        <td data-conta="${esc(j.conta)}">${mesAno(j.data)}</td>
+        <td class="nome-jogo">${esc(j.nome)}${livre(j) ? ' <span class="tag livre" title="Mais de 1 ano de compra: livre para todos (regra 3.1). Jogos em Beta contam do lançamento oficial.">livre</span>' : ''}${j.obs ? `<div class="obs">${esc(j.obs)}</div>` : ''}</td>
+        <td data-conta="${esc(j.conta)}" title="Comprado em ${dataBR(j.data)}">${mesAno(j.data)}</td>
         <td>${esc(j.conta)}</td>
         <td><div class="chips">${chips}</div></td>
         <td class="num">${R$(j.preco)}</td>
