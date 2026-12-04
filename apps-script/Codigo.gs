@@ -15,7 +15,9 @@
  *   acao = "recibo"               -> {de, para, valor, itens, txid, arquivo: {nome, tipo, base64}}
  *   acao = "confirmar"            -> {id}  (só quem recebeu)
  *   acao = "recusar"              -> {id, motivo}  (só quem recebeu)
- *   acao = "cancelar"             -> {id}  (só quem pagou)
+ *   acao = "cancelar"             -> {id}  (só quem pagou / quem pediu o force pay)
+ *   acao = "forcar"               -> {de, para, valor, itens, motivo}  FORCE PAY sem comprovante
+ *   acao = "aprovar"              -> {id}  aprova um force pay (precisa de 2)
  *   acao = "comprovante"          -> {id}  devolve o arquivo do comprovante
  *
  * Toda resposta de escrita devolve a lista atualizada.
@@ -64,7 +66,8 @@ function doPost(e) {
         case 'pagamento': feito = resumoPagamentos_((req.itens || []).map(it => pagamento_(aba, it))); break;
         case 'acertar': feito = acertar_(aba, req.linha, req.nome, !!req.acertado); break;
         case 'recibo': feito = novoRecibo_(req, pessoas_(aba)); break;
-        case 'confirmar': case 'recusar': case 'cancelar': feito = responderRecibo_(aba, req); break;
+        case 'forcar': feito = novoForce_(req, pessoas_(aba)); break;
+        case 'confirmar': case 'aprovar': case 'recusar': case 'cancelar': feito = responderRecibo_(aba, req, pessoas_(aba)); break;
         default: throw new Error('Ação inválida');
       }
       registrar_(feito, req.autor, pessoas_(aba));
@@ -144,25 +147,38 @@ function listar_() {
 // Cada pagamento vira uma linha na aba "Recibos". O arquivo fica numa pasta do Google Drive
 // de quem instalou o script, e só sai com a senha. Os jogos só são marcados como pagos
 // quando quem recebeu confirma.
+//
+// FORCE PAY: marca um acerto como pago SEM comprovante (ex.: pagou em dinheiro).
+// Fica registrado como "FORCE PAY", com o motivo, e só vale depois que 2 pessoas aprovarem.
+// Não contam: quem pediu e quem deve o dinheiro.
 const ABA_REC = 'Recibos';
 const PASTA_REC = 'Comprovantes - Jogos da Família';
 const MAX_REC = 100;                 // quantos recibos o site mostra
 const MAX_ARQ = 10 * 1024 * 1024;    // 10 MB
+const APROVACOES_FORCE = 2;
 const TIPOS_ARQ = { 'application/pdf': 'pdf', 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/heic': 'heic', 'image/heif': 'heif' };
-const REC = { id: 1, criado: 2, de: 3, para: 4, valor: 5, jogos: 6, situacao: 7, respondido: 8, registrou: 9, motivo: 10, comprovante: 11, codigo: 12, arquivo: 13, itens: 14 };
-const NUM_REC = 14;
-const SIT = { aguardando: 'Aguardando', confirmado: 'Confirmado', recusado: 'Não recebido', cancelado: 'Cancelado' };
+const REC = { id: 1, criado: 2, de: 3, para: 4, valor: 5, jogos: 6, situacao: 7, respondido: 8, registrou: 9, motivo: 10, comprovante: 11, codigo: 12, arquivo: 13, itens: 14, tipo: 15, aprovacoes: 16 };
+const NUM_REC = 16;
+const CAB_REC = ['ID', 'Enviado em', 'Quem pagou', 'Para quem', 'Valor', 'Jogos', 'Situação', 'Respondido em', 'Enviado por (pelo "Eu sou")',
+  'Motivo', 'Comprovante', 'Código do Pix', 'ID do arquivo', 'Itens (uso do site)', 'Tipo', 'Aprovado por'];
+const SIT = {
+  aguardando: 'Aguardando', confirmado: 'Confirmado', recusado: 'Não recebido', cancelado: 'Cancelado',
+  aprovacao: 'Aguardando aprovação', forcado: 'Force pay aprovado', forceRecusado: 'Force pay recusado',
+};
+const TIPO = { comprovante: 'Comprovante', force: 'FORCE PAY' };
 
 function abaRecibos_() {
   const p = planilha_();
   let r = p.getSheetByName(ABA_REC);
   if (!r) {
     r = p.insertSheet(ABA_REC);
-    r.getRange(1, 1, 1, NUM_REC).setValues([['ID', 'Enviado em', 'Quem pagou', 'Para quem', 'Valor', 'Jogos', 'Situação',
-      'Respondido em', 'Enviado por (pelo "Eu sou")', 'Motivo', 'Comprovante', 'Código do Pix', 'ID do arquivo', 'Itens (uso do site)']]).setFontWeight('bold');
+    r.getRange(1, 1, 1, NUM_REC).setValues([CAB_REC]).setFontWeight('bold');
     r.setFrozenRows(1);
     r.setColumnWidth(6, 320); r.setColumnWidth(11, 260);
     r.hideColumns(REC.arquivo, 2);
+  } else if (!String(r.getRange(1, REC.tipo).getValue()).trim()) {
+    // aba criada antes do force pay: completa o cabeçalho
+    r.getRange(1, REC.tipo, 1, 2).setValues([CAB_REC.slice(REC.tipo - 1)]).setFontWeight('bold');
   }
   return r;
 }
@@ -194,10 +210,13 @@ function lerRecibos_(aba) {
       jogos: String(v[REC.jogos - 1] || '').replace(/^'/, ''),
       situacao: String(v[REC.situacao - 1]).trim(),
       respondido: quando_(v[REC.respondido - 1]),
+      registrou: String(v[REC.registrou - 1] || '').replace(/^'/, '').trim(),
       motivo: String(v[REC.motivo - 1] || '').replace(/^'/, ''),
       codigo: String(v[REC.codigo - 1] || ''),
       arquivo: String(v[REC.arquivo - 1] || ''),
       itens,
+      tipo: String(v[REC.tipo - 1] || '').trim() || TIPO.comprovante,
+      aprovacoes: lista_(v[REC.aprovacoes - 1]),
     };
   }).filter(r => r.id);
 }
@@ -209,10 +228,12 @@ function listarRecibos_() {
   return lerRecibos_(aba).slice(-MAX_REC).reverse().map(r => ({
     id: r.id, criado: r.criado, de: r.de, para: r.para, valor: r.valor, jogos: r.jogos,
     situacao: r.situacao, respondido: r.respondido, motivo: r.motivo, codigo: r.codigo,
+    tipo: r.tipo, pedido: r.registrou, aprovacoes: r.aprovacoes,
   }));
 }
 
-function novoRecibo_(req, pessoas) {
+// de, para, valor e jogos de um pagamento (comprovante ou force pay)
+function dadosPagamento_(req, pessoas) {
   const de = String(req.de || '').trim(), para = String(req.para || '').trim();
   if (pessoas.indexOf(de) < 0 || pessoas.indexOf(para) < 0 || de === para) throw new Error('Pagamento inválido.');
   const valor = Math.round(Number(req.valor) * 100) / 100;
@@ -221,7 +242,21 @@ function novoRecibo_(req, pessoas) {
     linha: Number(it.linha) || 0, nome: String(it.nome || '').trim().slice(0, 150), pessoa: String(it.pessoa || '').trim(),
   })).filter(it => it.nome && (it.pessoa === de || it.pessoa === para));
   if (!itens.some(it => it.pessoa === de)) throw new Error('Nenhum jogo nesse pagamento.');
+  const nomes = [];
+  itens.forEach(it => { if (it.pessoa === de && nomes.indexOf(it.nome) < 0) nomes.push(it.nome); });
+  return { de, para, valor, itens, nomes };
+}
 
+// um pedido por vez para cada dupla (comprovante ou force pay)
+function semPendente_(aba, de, para) {
+  const p = lerRecibos_(aba).filter(r => r.situacao.indexOf('Aguardando') === 0 && r.de === de && r.para === para)[0];
+  if (p) throw new Error(p.tipo === TIPO.force
+    ? 'Já tem um force pay de ' + de + ' para ' + para + ' esperando aprovação.'
+    : 'Já tem um comprovante de ' + de + ' para ' + para + ' esperando ' + para + ' confirmar.');
+}
+
+function novoRecibo_(req, pessoas) {
+  const { de, para, valor, itens, nomes } = dadosPagamento_(req, pessoas);
   const arq = req.arquivo || {};
   const tipo = String(arq.tipo || '').toLowerCase();
   const ext = TIPOS_ARQ[tipo];
@@ -231,64 +266,115 @@ function novoRecibo_(req, pessoas) {
   if (bytes.length > MAX_ARQ) throw new Error('O comprovante passou de 10 MB.');
 
   const aba = abaRecibos_();
-  if (lerRecibos_(aba).some(r => r.situacao === SIT.aguardando && r.de === de && r.para === para))
-    throw new Error('Já tem um comprovante de ' + de + ' para ' + para + ' esperando ' + para + ' confirmar.');
+  semPendente_(aba, de, para);
 
   const agora = new Date();
   const id = 'R' + agora.getTime().toString(36).toUpperCase();
   const nomeArq = Utilities.formatDate(agora, Session.getScriptTimeZone(), 'yyyy-MM-dd HH.mm') + ' ' + de + ' para ' + para + ' ' + dinheiro_(valor) + '.' + ext;
   const arquivo = pastaRecibos_().createFile(Utilities.newBlob(bytes, tipo, nomeArq));
-  const nomes = [];
-  itens.forEach(it => { if (it.pessoa === de && nomes.indexOf(it.nome) < 0) nomes.push(it.nome); });
-  const jogos = nomes.join(', ');
-  aba.appendRow([id, agora, de, para, valor, texto_(jogos), SIT.aguardando, '', texto_(String(req.autor || '').trim().slice(0, 40)), '',
-    arquivo.getUrl(), String(req.txid || '').replace(/[^A-Za-z0-9]/g, '').slice(0, 25), arquivo.getId(), JSON.stringify(itens)]);
+  aba.appendRow([id, agora, de, para, valor, texto_(nomes.join(', ')), SIT.aguardando, '', texto_(String(req.autor || '').trim().slice(0, 40)), '',
+    arquivo.getUrl(), String(req.txid || '').replace(/[^A-Za-z0-9]/g, '').slice(0, 25), arquivo.getId(), JSON.stringify(itens), TIPO.comprovante, '']);
   return de + ' mandou o comprovante de ' + dinheiro_(valor) + ' para ' + para + ' (' + nomesJuntos_(nomes.map(n => '"' + n + '"')) + '). Falta ' + para + ' confirmar';
+}
+
+function novoForce_(req, pessoas) {
+  const autor = String(req.autor || '').trim();
+  if (pessoas.indexOf(autor) < 0) throw new Error('Escolha quem você é em "Eu sou", no topo do site.');
+  const { de, para, valor, itens, nomes } = dadosPagamento_(req, pessoas);
+  const motivo = String(req.motivo || '').trim().slice(0, 200);
+  if (motivo.length < 5) throw new Error('Escreva o motivo do force pay (ex.: "pagou em dinheiro").');
+  const aba = abaRecibos_();
+  semPendente_(aba, de, para);
+  const agora = new Date();
+  const id = 'F' + agora.getTime().toString(36).toUpperCase();
+  aba.appendRow([id, agora, de, para, valor, texto_(nomes.join(', ')), SIT.aprovacao, '', autor, texto_(motivo),
+    '', '', '', JSON.stringify(itens), TIPO.force, '']);
+  return 'FORCE PAY pedido por ' + autor + ': ' + de + ' → ' + para + ', ' + dinheiro_(valor) + ' (' + nomesJuntos_(nomes.map(n => '"' + n + '"')) +
+    '), sem comprovante. Motivo: "' + motivo + '". Precisa de ' + APROVACOES_FORCE + ' aprovações';
 }
 
 function acharRecibo_(id) {
   const aba = planilha_().getSheetByName(ABA_REC);
   const r = aba && lerRecibos_(aba).filter(x => x.id === String(id || '').trim())[0];
-  if (!r) throw new Error('Comprovante não encontrado. Recarregue o site.');
+  if (!r) throw new Error('Pedido não encontrado. Recarregue o site.');
   return { aba, r };
 }
 
-// "confirmar" marca os jogos como pagos; "recusar" e "cancelar" só fecham o recibo
-function responderRecibo_(abaJogos, req) {
+// marca como pagos os jogos do recibo; devolve o texto do que mudou
+function aplicarPagamento_(abaJogos, r) {
+  const feitos = [], faltou = [];
+  r.itens.forEach(it => {
+    try { feitos.push(pagamento_(abaJogos, { linha: it.linha, nome: it.nome, pessoa: it.pessoa, pago: true })); }
+    catch (e) { faltou.push('"' + it.nome + '"'); }
+  });
+  const pag = resumoPagamentos_(feitos);
+  return (pag ? ': ' + pag : '') + (faltou.length ? ' (não achei ' + nomesJuntos_(faltou) + ' na planilha)' : '');
+}
+
+function fecharRecibo_(aba, r, situacao, motivo) {
+  aba.getRange(r.linha, REC.situacao, 1, 2).setValues([[situacao, new Date()]]);
+  if (motivo) aba.getRange(r.linha, REC.motivo).setValue(texto_(motivo));
+}
+
+// comprovante: "confirmar" (marca os jogos como pagos), "recusar" e "cancelar"
+// force pay:   "aprovar", "recusar" e "cancelar"
+function responderRecibo_(abaJogos, req, pessoas) {
   const { aba, r } = acharRecibo_(req.id);
+  if (r.tipo === TIPO.force) return responderForce_(abaJogos, aba, r, req, pessoas);
   if (r.situacao !== SIT.aguardando) throw new Error('Esse comprovante já foi respondido (' + r.situacao.toLowerCase() + ').');
+  if (req.acao === 'aprovar') throw new Error('Comprovante não precisa de aprovação: quem recebeu confirma.');
   const autor = String(req.autor || '').trim();
   const quemPode = req.acao === 'cancelar' ? r.de : r.para;
   if (autor !== quemPode) throw new Error('Só ' + quemPode + ' pode ' + (req.acao === 'cancelar' ? 'cancelar esse envio' : 'confirmar se recebeu') + '. Escolha "Eu sou: ' + quemPode + '" no topo do site.');
 
-  let situacao, texto, motivo = '';
   if (req.acao === 'confirmar') {
-    const feitos = [], faltou = [];
-    r.itens.forEach(it => {
-      try { feitos.push(pagamento_(abaJogos, { linha: it.linha, nome: it.nome, pessoa: it.pessoa, pago: true })); }
-      catch (e) { faltou.push('"' + it.nome + '"'); }
-    });
-    situacao = SIT.confirmado;
-    texto = r.para + ' confirmou que recebeu ' + dinheiro_(r.valor) + ' de ' + r.de;
-    const pag = resumoPagamentos_(feitos);
-    if (pag) texto += ': ' + pag;
-    if (faltou.length) texto += ' (não achei ' + nomesJuntos_(faltou) + ' na planilha)';
-  } else if (req.acao === 'recusar') {
-    situacao = SIT.recusado;
-    motivo = String(req.motivo || '').trim().slice(0, 200);
-    texto = r.para + ' disse que não recebeu os ' + dinheiro_(r.valor) + ' de ' + r.de + (motivo ? ': "' + motivo + '"' : '');
-  } else {
-    situacao = SIT.cancelado;
-    texto = r.de + ' cancelou o comprovante de ' + dinheiro_(r.valor) + ' para ' + r.para;
+    const mudou = aplicarPagamento_(abaJogos, r);
+    fecharRecibo_(aba, r, SIT.confirmado);
+    return r.para + ' confirmou que recebeu ' + dinheiro_(r.valor) + ' de ' + r.de + mudou;
   }
-  aba.getRange(r.linha, REC.situacao, 1, 2).setValues([[situacao, new Date()]]);
-  if (motivo) aba.getRange(r.linha, REC.motivo).setValue(texto_(motivo));
-  return texto;
+  if (req.acao === 'recusar') {
+    const motivo = String(req.motivo || '').trim().slice(0, 200);
+    fecharRecibo_(aba, r, SIT.recusado, motivo);
+    return r.para + ' disse que não recebeu os ' + dinheiro_(r.valor) + ' de ' + r.de + (motivo ? ': "' + motivo + '"' : '');
+  }
+  fecharRecibo_(aba, r, SIT.cancelado);
+  return r.de + ' cancelou o comprovante de ' + dinheiro_(r.valor) + ' para ' + r.para;
+}
+
+function responderForce_(abaJogos, aba, r, req, pessoas) {
+  if (r.situacao !== SIT.aprovacao) throw new Error('Esse force pay já foi resolvido (' + r.situacao.toLowerCase() + ').');
+  const autor = String(req.autor || '').trim();
+  if (pessoas.indexOf(autor) < 0) throw new Error('Escolha quem você é em "Eu sou", no topo do site.');
+  const qual = r.de + ' → ' + r.para + ' (' + dinheiro_(r.valor) + ')';
+
+  if (req.acao === 'cancelar') {
+    if (autor !== r.registrou) throw new Error('Só ' + r.registrou + ', que pediu o force pay, pode cancelar.');
+    fecharRecibo_(aba, r, SIT.cancelado);
+    return autor + ' cancelou o pedido de force pay de ' + qual;
+  }
+  if (autor === r.registrou) throw new Error('Quem pediu o force pay não pode ' + (req.acao === 'aprovar' ? 'aprovar' : 'recusar') + ': precisa ser outra pessoa.' + (req.acao === 'recusar' ? ' Para desistir, use "Cancelar pedido".' : ''));
+
+  if (req.acao === 'aprovar') {
+    if (autor === r.de) throw new Error(r.de + ' é quem deve esse dinheiro, então não pode aprovar o próprio force pay.');
+    if (r.aprovacoes.indexOf(autor) >= 0) throw new Error('Você já aprovou esse force pay.');
+    const aprov = r.aprovacoes.concat(autor);
+    aba.getRange(r.linha, REC.aprovacoes).setValue(aprov.join(', '));
+    if (aprov.length < APROVACOES_FORCE) return autor + ' aprovou o force pay de ' + qual + ' (' + aprov.length + ' de ' + APROVACOES_FORCE + ')';
+    const mudou = aplicarPagamento_(abaJogos, r);
+    fecharRecibo_(aba, r, SIT.forcado);
+    return 'FORCE PAY aprovado por ' + nomesJuntos_(aprov) + ' (pedido de ' + r.registrou + '): ' + qual + ' marcado como pago sem comprovante' + mudou;
+  }
+  if (req.acao === 'recusar') {
+    const motivo = String(req.motivo || '').trim().slice(0, 200);
+    fecharRecibo_(aba, r, SIT.forceRecusado);
+    return autor + ' recusou o force pay de ' + qual + (motivo ? ': "' + motivo + '"' : '');
+  }
+  throw new Error('Force pay se aprova com "Aprovar", não com "Recebi".');
 }
 
 function lerComprovante_(id) {
   const { r } = acharRecibo_(id);
-  if (!r.arquivo) throw new Error('Esse recibo não tem arquivo.');
+  if (!r.arquivo) throw new Error('Esse pedido não tem comprovante (é um force pay).');
   let blob;
   try { blob = DriveApp.getFileById(r.arquivo).getBlob(); }
   catch (e) { throw new Error('O arquivo do comprovante não está mais no Drive.'); }

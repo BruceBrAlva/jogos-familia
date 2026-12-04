@@ -18,6 +18,7 @@ Site: https://brucebralva.github.io/jogos-familia/
   - Depois de pagar, a pessoa anexa o **comprovante** (PDF ou imagem; foto grande é reduzida antes de enviar) e clica em **Já paguei**. O acerto fica *Aguardando* quem recebe.
   - Quem recebe escolhe o próprio nome em "Eu sou", confere o extrato e clica em **Recebi ✓** (aí os jogos são marcados como pagos) ou **Não recebi** (o acerto continua em aberto). Quem mandou pode **Cancelar envio** se anexou o arquivo errado. A API só aceita a confirmação de quem está como dono do dinheiro em "Eu sou".
   - O quadro **Comprovantes** lista os envios com a situação, e **Ver comprovante** abre o arquivo (só com a senha).
+  - **Force pay** (só no modo edição): marca um acerto como pago **sem comprovante** (ex.: pagou em dinheiro). Exige um motivo, fica registrado como *FORCE PAY* na aba Recibos e no Histórico, e só vale depois que **2 pessoas aprovarem**. Não podem aprovar quem pediu nem quem deve o dinheiro; qualquer outra pessoa pode **Recusar**, e quem pediu pode **Cancelar pedido**. Force pay em aberto aparece para todo mundo no quadro Comprovantes, com um aviso para quem pode aprovar.
   - *Menos transferências*: junta os saldos e chega no menor número de Pix (sem comprovante: para isso use *Por jogo*).
   - **Copiar mensagem** gera um texto pronto para o WhatsApp (com a chave e o Pix copia e cola, se você tiver entrado com a senha).
   - O número na aba mostra quantos acertos estão pendentes.

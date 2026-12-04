@@ -99,7 +99,7 @@
   let fila = Promise.resolve();
 
   async function chamar(payload) {
-    const r = await fetch(API, { method: 'POST', body: JSON.stringify({ ...payload, senha, autor: eu }) });
+    const r = await fetch(API, { method: 'POST', body: JSON.stringify({ autor: eu, ...payload, senha }) });
     const j = await r.json();
     if (!j.ok) throw new Error(j.erro || 'Erro desconhecido');
     return j;
@@ -485,7 +485,13 @@
   }));
 
   let listaAcertos = [];
-  const pendente = (de, para) => recibos && recibos.find(r => r.situacao === 'Aguardando' && r.de === de && r.para === para);
+  // comprovante aguardando quem recebeu, ou force pay aguardando aprovação
+  const pendente = (de, para) => recibos && recibos.find(r => r.situacao.startsWith('Aguardando') && r.de === de && r.para === para);
+  // FORCE PAY: pago sem comprovante; vale com 2 aprovações (não contam quem pediu nem quem deve)
+  const APROVACOES_FORCE = 2;
+  const ehForce = r => r.tipo === 'FORCE PAY';
+  const aprovou = r => (r.aprovacoes || []).includes(eu);
+  const podeAprovar = r => !!eu && eu !== r.pedido && eu !== r.de && !aprovou(r);
   const quandoBR = iso => { const d = new Date(iso); return `${dataBR(diaLocal(d)).slice(0, 5)} às ${d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}`; };
 
   function renderAcertos() {
@@ -501,10 +507,14 @@
       : 'Junta todos os saldos e chega no menor número de Pix. Para pagar com comprovante, use o modo "Por jogo".';
     // quem escolheu "Eu sou" vê no topo o que tem para confirmar
     const meus = eu && recibos ? recibos.filter(r => r.situacao === 'Aguardando' && r.para === eu) : [];
-    $('#aviso-confirmar').innerHTML = meus.length ? `<div class="aviso-conf">
+    const aprovar = eu && recibos ? recibos.filter(r => ehForce(r) && r.situacao === 'Aguardando aprovação' && podeAprovar(r)) : [];
+    $('#aviso-confirmar').innerHTML = (meus.length ? `<div class="aviso-conf">
         <strong>${meus.length === 1 ? 'Você tem 1 pagamento para confirmar' : `Você tem ${meus.length} pagamentos para confirmar`}</strong>
         <span>Confira no extrato do banco se o dinheiro caiu e clique em <em>Recebi</em>. Os jogos só ficam pagos depois disso.</span>
-      </div>` : '';
+      </div>` : '') + (aprovar.length ? `<div class="aviso-conf aviso-force">
+        <strong>${aprovar.length === 1 ? 'Tem 1 force pay esperando a sua aprovação' : `Tem ${aprovar.length} force pays esperando a sua aprovação`}</strong>
+        <span>Alguém pediu para marcar um acerto como pago sem comprovante. Só aprove se você sabe que o pagamento aconteceu.</span>
+      </div>` : '');
     if (!listaAcertos.length) {
       $('#lista-acertos').innerHTML = `<p class="vazio">${eu ? `${esc(eu)} não deve nada nem tem nada a receber.` : 'Nada em aberto: todos os jogos estão pagos.'}</p>`;
       return;
@@ -522,16 +532,25 @@
       const ch = chavePix(a.para);
       const btnPix = ch ? `<button class="btn-pix" data-copiar="${esc(ch)}" title="${esc(ch)}">Copiar chave de ${esc(a.para)}</button>` : '';
       const btnMsg = `<button class="btn-pix" data-msg="${i}" title="Texto pronto para mandar no WhatsApp">Copiar mensagem</button>`;
+      // opção de admin: só aparece no modo edição
+      const btnForce = a.jogos && podeEditar() && !rec ? `<button class="btn-pix btn-force" data-forcar="${i}" title="Marcar como pago sem comprovante (precisa de ${APROVACOES_FORCE} aprovações)">Force pay</button>` : '';
       return `<div class="acerto ${eu && (a.de === eu || a.para === eu) ? 'meu' : ''}">
         <div class="acerto-linha">
           <div><span class="quem">${esc(a.de)}</span><span class="seta">paga para</span><span class="quem">${esc(a.para)}</span></div>
-          <div class="acerto-linha"><span class="valor">${R$(a.valor)}</span>${btnMsg}${btnPix}${btn}</div>
+          <div class="acerto-linha"><span class="valor">${R$(a.valor)}</span>${btnMsg}${btnPix}${btnForce}${btn}</div>
         </div>${rec ? reciboStatus(rec) : ''}${det}</div>`;
     }).join('');
   }
 
   // faixa "comprovante enviado, aguardando confirmação" (no acerto e na lista de comprovantes)
   function acoesRecibo(r) {
+    if (ehForce(r)) {
+      const a = [];
+      if (podeAprovar(r)) a.push(`<button class="btn btn-ok" data-responder="aprovar" data-id="${esc(r.id)}">Aprovar</button>`);
+      if (eu && eu !== r.pedido && !aprovou(r)) a.push(`<button class="btn btn-perigo btn-peq" data-responder="recusar" data-id="${esc(r.id)}">Recusar</button>`);
+      if (eu === r.pedido) a.push(`<button class="btn-pix" data-responder="cancelar" data-id="${esc(r.id)}">Cancelar pedido</button>`);
+      return a.join('');
+    }
     const acoes = [`<button class="btn-pix" data-comprovante="${esc(r.id)}">Ver comprovante</button>`];
     if (eu === r.para) acoes.push(`<button class="btn btn-ok" data-responder="confirmar" data-id="${esc(r.id)}">Recebi ✓</button>`,
       `<button class="btn btn-perigo btn-peq" data-responder="recusar" data-id="${esc(r.id)}">Não recebi</button>`);
@@ -540,6 +559,16 @@
   }
 
   function reciboStatus(r) {
+    if (ehForce(r)) {
+      const n = (r.aprovacoes || []).length, faltam = APROVACOES_FORCE - n;
+      const sua = aprovou(r) ? ' Você já aprovou.' : '';
+      return `<div class="rec-status">
+        <span class="sit sit-force">FORCE PAY · ${n} de ${APROVACOES_FORCE}</span>
+        <span class="rec-txt">${esc(r.pedido)} pediu para marcar como pago <strong>sem comprovante</strong>: “${esc(r.motivo)}”.
+          ${n ? `Aprovado por ${esc(r.aprovacoes.join(' e '))}.` : ''} ${faltam === 1 ? 'Falta 1 aprovação' : `Faltam ${faltam} aprovações`} (não contam ${esc(r.pedido)}${r.pedido !== r.de ? ` nem ${esc(r.de)}` : ''}).${sua}${eu ? '' : ' Escolha seu nome em "Eu sou" para aprovar.'}</span>
+        <span class="rec-acoes">${acoesRecibo(r)}</span>
+      </div>`;
+    }
     const falta = eu === r.para ? 'Falta você confirmar.' : `Falta ${esc(r.para)} confirmar${eu ? '' : ` (escolhendo "Eu sou: ${esc(r.para)}")`}.`;
     return `<div class="rec-status">
       <span class="sit sit-aguardando">Aguardando ${esc(r.para)}</span>
@@ -583,9 +612,41 @@
       copiar(mensagem(a), chavePix(a.para) ? 'Mensagem copiada, com o Pix.' : 'Mensagem copiada. Entre com a senha para incluir o Pix.');
       return;
     }
+    const f = e.target.closest('[data-forcar]');
+    if (f) { const a = listaAcertos[+f.dataset.forcar]; comSenha(() => abrirForce(a)); return; }
     const b = e.target.closest('[data-pagar]'); if (!b) return;
     const a = listaAcertos[+b.dataset.pagar];
     comSenha(() => abrirPagar(a));
+  });
+
+  // ---------- force pay (sem comprovante, com 2 aprovações) ----------
+  const dlgForce = $('#dlg-force');
+  function abrirForce(a) {
+    dlgForce._a = a;
+    $('#force-titulo').textContent = `Force pay: ${a.de} → ${a.para}, ${R$(a.valor)}`;
+    $('#force-jogos').textContent = a.jogos.map(j => j.nome).join(', ');
+    $('#force-motivo').value = '';
+    $('#force-erro').textContent = '';
+    const sel = $('#force-quem');
+    sel.innerHTML = '<option value="">Escolha…</option>' + PESSOAS.map(p => `<option>${esc(p)}</option>`).join('');
+    sel.value = eu;
+    dlgForce.showModal();
+    $('#force-motivo').focus();
+  }
+  $('#form-force').addEventListener('submit', async e => {
+    e.preventDefault();
+    const a = dlgForce._a, motivo = $('#force-motivo').value.trim(), btn = $('#btn-force-ok'), quem = $('#force-quem').value;
+    if (!quem) { $('#force-erro').textContent = 'Escolha quem está pedindo o force pay.'; return; }
+    if (motivo.length < 5) { $('#force-erro').textContent = 'Escreva o motivo (ex.: "pagou em dinheiro").'; return; }
+    btn.disabled = true;
+    try {
+      const itens = [...a.jogos.map(j => ({ ...ref(j), pessoa: a.de })), ...a.contra.map(j => ({ ...ref(j), pessoa: a.para }))];
+      await enviar({ acao: 'forcar', de: a.de, para: a.para, valor: r2(a.valor), itens, motivo, autor: quem });
+      dlgForce.close();
+      toast(`Force pay pedido. Agora precisa de ${APROVACOES_FORCE} aprovações.`);
+    } catch (err) {
+      $('#force-erro').textContent = 'Não registrou: ' + err.message;
+    } finally { btn.disabled = false; }
   });
 
   // ---------- pagar com Pix + comprovante ----------
@@ -712,26 +773,37 @@
   });
 
   // ---------- comprovantes ----------
-  const SIT_CLASSE = { 'Aguardando': 'aguardando', 'Confirmado': 'confirmado', 'Não recebido': 'recusado', 'Cancelado': 'cancelado' };
+  const SIT_CLASSE = {
+    'Aguardando': 'aguardando', 'Confirmado': 'confirmado', 'Não recebido': 'recusado', 'Cancelado': 'cancelado',
+    'Aguardando aprovação': 'aguardando', 'Force pay aprovado': 'confirmado', 'Force pay recusado': 'recusado',
+  };
+  const rotuloSit = r => r.situacao === 'Aguardando' ? `Aguardando ${r.para}`
+    : r.situacao === 'Aguardando aprovação' ? `Aguardando aprovação (${(r.aprovacoes || []).length}/${APROVACOES_FORCE})` : r.situacao;
   let recTodos = false;
 
   function renderRecibos() {
     const el = $('#lista-recibos');
     if (!recibos) { el.innerHTML = `<p class="vazio">${API ? 'Carregando…' : 'Os comprovantes aparecem quando o site está ligado à planilha.'}</p>`; return; }
-    let lista = eu ? recibos.filter(r => r.de === eu || r.para === eu) : recibos;
+    // force pay em aberto aparece para todo mundo, porque qualquer um pode aprovar
+    let lista = eu ? recibos.filter(r => r.de === eu || r.para === eu || r.pedido === eu || (ehForce(r) && r.situacao.startsWith('Aguardando'))) : recibos;
     if (!lista.length) { el.innerHTML = `<p class="vazio">Nenhum comprovante ${eu ? `de ou para ${esc(eu)} ` : ''}ainda. Eles aparecem aqui quando alguém usa "Pagar com Pix" num acerto.</p>`; return; }
     const LIMITE = 10, total = lista.length;
     if (!recTodos) lista = lista.slice(0, LIMITE);
     el.innerHTML = '<ul class="rec-lista">' + lista.map(r => {
-      const resp = r.respondido ? ` · ${r.situacao === 'Confirmado' ? 'confirmado' : r.situacao === 'Cancelado' ? 'cancelado' : 'respondido'} ${quandoBR(r.respondido)}` : '';
-      return `<li class="${eu && (r.de === eu || r.para === eu) ? 'meu' : ''}">
+      const force = ehForce(r), aberto = r.situacao.startsWith('Aguardando');
+      const resp = r.respondido ? ` · ${/Confirmado|aprovado/.test(r.situacao) ? (force ? 'aprovado' : 'confirmado') : r.situacao === 'Cancelado' ? 'cancelado' : 'respondido'} ${quandoBR(r.respondido)}` : '';
+      const info = force
+        ? `${esc(r.jogos)}<br>pedido por ${esc(r.pedido)} ${quandoBR(r.criado)}${resp}${(r.aprovacoes || []).length ? ` · aprovado por ${esc(r.aprovacoes.join(' e '))}` : ''}<br>motivo: “${esc(r.motivo)}”`
+        : `${esc(r.jogos)}<br>enviado ${quandoBR(r.criado)}${resp}${r.motivo ? ` · “${esc(r.motivo)}”` : ''}`;
+      const acoes = aberto ? acoesRecibo(r) : force ? '' : `<button class="btn-pix" data-comprovante="${esc(r.id)}">Ver comprovante</button>`;
+      return `<li class="${eu && (r.de === eu || r.para === eu) ? 'meu' : ''} ${force ? 'force' : ''}">
         <div class="rec-topo">
-          <span><span class="ponto" style="--c:${cor(r.de)}"></span><strong>${esc(r.de)}</strong> <span class="seta">→</span> <span class="ponto" style="--c:${cor(r.para)}"></span><strong>${esc(r.para)}</strong></span>
+          <span><span class="ponto" style="--c:${cor(r.de)}"></span><strong>${esc(r.de)}</strong> <span class="seta">→</span> <span class="ponto" style="--c:${cor(r.para)}"></span><strong>${esc(r.para)}</strong>${force ? ' <span class="tag-force">FORCE PAY</span>' : ''}</span>
           <span class="valor">${R$(r.valor)}</span>
-          <span class="sit sit-${SIT_CLASSE[r.situacao] || 'cancelado'}">${esc(r.situacao === 'Aguardando' ? `Aguardando ${r.para}` : r.situacao)}</span>
+          <span class="sit sit-${SIT_CLASSE[r.situacao] || 'cancelado'}">${esc(rotuloSit(r))}</span>
         </div>
-        <div class="rec-info">${esc(r.jogos)}<br>enviado ${quandoBR(r.criado)}${resp}${r.motivo ? ` · “${esc(r.motivo)}”` : ''}</div>
-        <div class="rec-acoes">${r.situacao === 'Aguardando' ? acoesRecibo(r) : `<button class="btn-pix" data-comprovante="${esc(r.id)}">Ver comprovante</button>`}</div>
+        <div class="rec-info">${info}</div>
+        <div class="rec-acoes">${acoes}</div>
       </li>`;
     }).join('') + '</ul>'
       + (total > LIMITE ? `<button class="btn" id="btn-rec-mais">${recTodos ? 'Mostrar menos' : `Mostrar todos (${total})`}</button>` : '');
@@ -769,22 +841,37 @@
   function responder(acao, id) {
     const r = recibos && recibos.find(x => x.id === id);
     if (!r) return;
-    const t = {
+    const force = ehForce(r), qual = `${r.de} → ${r.para} (${R$(r.valor)})`;
+    const n = (r.aprovacoes || []).length;
+    const t = force ? {
+      aprovar: [`Aprovar o force pay?`, `${qual}, sem comprovante. Motivo: “${r.motivo}”. ${n + 1 >= APROVACOES_FORCE ? `Com a sua aprovação, ${r.de} fica como pago em: ${r.jogos}.` : `Ainda vai faltar ${APROVACOES_FORCE - n - 1} aprovação depois da sua.`} Só aprove se você sabe que o pagamento aconteceu.`, 'Aprovar'],
+      recusar: ['Recusar o force pay?', `O pedido de ${r.pedido} (${qual}) é encerrado e o acerto continua em aberto.`, 'Recusar'],
+      cancelar: ['Cancelar o pedido?', `O force pay de ${qual} sai da espera e o acerto continua em aberto.`, 'Cancelar pedido'],
+    }[acao] : {
       confirmar: [`Recebeu ${R$(r.valor)} de ${r.de}?`, `Confira no extrato do banco. Ao confirmar, ${r.de} fica como pago em: ${r.jogos}.`, 'Sim, recebi'],
       recusar: ['O dinheiro não caiu?', `${r.de} vai ver no site que você não recebeu, e o acerto continua em aberto.`, 'Não recebi'],
       cancelar: ['Cancelar o envio?', `O comprovante de ${R$(r.valor)} para ${r.para} sai da espera e o acerto continua em aberto. Use se mandou o arquivo errado.`, 'Cancelar envio'],
     }[acao];
+    if (!t) return;
     const d = $('#dlg-pergunta');
     $('#perg-titulo').textContent = t[0];
     $('#perg-texto').textContent = t[1];
     $('#perg-ok').textContent = t[2];
-    $('#perg-ok').className = 'btn ' + (acao === 'confirmar' ? 'btn-primario' : 'btn-perigo');
+    $('#perg-ok').className = 'btn ' + (acao === 'confirmar' || acao === 'aprovar' ? 'btn-primario' : 'btn-perigo');
     $('#perg-campo').hidden = acao !== 'recusar';
+    $('#perg-motivo').placeholder = force ? 'Ex.: não foi pago em dinheiro' : 'Ex.: não caiu na conta, valor errado';
     $('#perg-motivo').value = '';
     d._fn = () => {
-      const msg = { confirmar: `Confirmado. ${r.de} ficou como pago nos jogos.`, recusar: `Registrado: ${r.de} vai ver que não caiu.`, cancelar: 'Envio cancelado.' }[acao];
       const extra = acao === 'recusar' ? { motivo: $('#perg-motivo').value.trim() } : {};
-      salvar({ acao, id, ...extra }, () => { r.situacao = acao === 'confirmar' ? 'Confirmado' : acao === 'recusar' ? 'Não recebido' : 'Cancelado'; r.respondido = new Date().toISOString(); }, msg);
+      const fechou = acao === 'aprovar' && n + 1 >= APROVACOES_FORCE;
+      const msg = force
+        ? { aprovar: fechou ? `Force pay aprovado: ${r.de} ficou como pago.` : `Aprovado. Falta ${APROVACOES_FORCE - n - 1} aprovação.`, recusar: 'Force pay recusado.', cancelar: 'Pedido cancelado.' }[acao]
+        : { confirmar: `Confirmado. ${r.de} ficou como pago nos jogos.`, recusar: `Registrado: ${r.de} vai ver que não caiu.`, cancelar: 'Envio cancelado.' }[acao];
+      salvar({ acao, id, ...extra }, () => {
+        if (acao === 'aprovar') { r.aprovacoes = [...(r.aprovacoes || []), eu]; if (!fechou) return; }
+        r.situacao = { confirmar: 'Confirmado', aprovar: 'Force pay aprovado', recusar: force ? 'Force pay recusado' : 'Não recebido', cancelar: 'Cancelado' }[acao];
+        r.respondido = new Date().toISOString();
+      }, msg);
     };
     d.showModal();
   }

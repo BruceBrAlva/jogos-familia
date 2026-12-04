@@ -406,3 +406,11 @@ button.tag:hover { filter: brightness(1.2); outline: 1px solid currentColor; }
   .pix-lado { justify-items: stretch; width: 100%; }
   .rec-acoes { width: 100%; }
 }
+
+/* force pay */
+.btn-force { color: var(--vermelho); border-style: dashed; }
+.btn-force:hover { border-color: var(--vermelho); color: var(--vermelho); }
+.sit-force { color: var(--vermelho); border-style: dashed; }
+.tag-force { font-size: .68rem; font-weight: 650; letter-spacing: .04em; color: var(--vermelho); border: 1px dashed currentColor; border-radius: 4px; padding: 1px 5px; margin-left: 4px; }
+.aviso-force { border-color: color-mix(in srgb, var(--vermelho) 55%, transparent); background: color-mix(in srgb, var(--vermelho) 9%, transparent); }
+.rec-lista li.force { border-style: dashed; }
