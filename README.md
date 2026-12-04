@@ -9,6 +9,7 @@ Site: https://brucebralva.github.io/jogos-familia/
 ## O que o site faz
 
 - **Resumo**: total gasto, quanto cada um gastou (a sua parte), quanto pagou na própria conta e o saldo em aberto.
+  - **Sua parte = Divididos + Só seus.** *Divididos* é a cota da pessoa nos jogos com mais de uma pessoa (o mesmo valor do "Dinheiro compartilhado" na aba Jogos da planilha); *Só seus* são os jogos que só ela comprou. *Sua parte* é a "Contribuição Total" da planilha.
   - Clicar no nome de uma pessoa abre a aba Jogos filtrada por ela.
   - O gráfico **Gasto por mês** mostra a parte de cada pessoa em cores. Passar o mouse numa barra mostra o detalhe do mês; passar o mouse (ou clicar) num nome da legenda destaca a pessoa e mostra o total dela.
   - O quadro **Em aberto** leva direto para os acertos.

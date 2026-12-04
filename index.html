@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Jogos da Família</title>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎮</text></svg>">
-  <link rel="stylesheet" href="styles.css?v=202612041613">
+  <link rel="stylesheet" href="styles.css?v=202612041625">
 </head>
 <body>
   <header class="topo">
@@ -42,13 +42,16 @@
       <div class="card">
         <div class="card-topo">
           <h2>Por pessoa</h2>
-          <p class="dica">"Sua parte" é a soma das cotas de cada jogo. "Saldo" conta só o que ainda não foi pago.</p>
+          <p class="dica"><strong>Sua parte = Divididos + Só seus.</strong> "Divididos" é a sua cota nos jogos que mais de uma pessoa comprou (é o "Dinheiro compartilhado" da planilha). "Só seus" são os jogos que só você comprou. "Saldo" conta só o que ainda não foi pago.</p>
         </div>
         <div class="tabela-wrap">
           <table class="tabela" id="tab-pessoas">
             <thead><tr>
-              <th>Pessoa</th><th class="num">Jogos</th><th class="num">Divididos</th>
-              <th class="num">Sua parte</th><th class="num">Pagou na conta</th><th class="num">Saldo em aberto</th>
+              <th>Pessoa</th><th class="num">Jogos</th>
+              <th class="num" title="Sua cota nos jogos com mais de uma pessoa (o &quot;Dinheiro compartilhado&quot; da planilha)">Divididos</th>
+              <th class="num" title="Jogos que só você comprou (preço inteiro)">Só seus</th>
+              <th class="num" title="Divididos + Só seus (a &quot;Contribuição Total&quot; da planilha)">Sua parte</th>
+              <th class="num">Pagou na conta</th><th class="num">Saldo em aberto</th>
             </tr></thead>
             <tbody></tbody>
           </table>
@@ -418,10 +421,10 @@
   <div id="toast" class="toast" role="status" aria-live="polite"><span id="toast-msg"></span><button id="toast-acao" class="toast-acao" hidden></button></div>
 
   <!-- ?v= muda a cada publicação (node scripts/versao.js) para o navegador não misturar arquivo novo com antigo -->
-  <script src="data/config.js?v=202612041613"></script>
-  <script src="data/dados.js?v=202612041613"></script>
-  <script src="vendor/qrcode.js?v=202612041613"></script>
-  <script src="pix.js?v=202612041613"></script>
-  <script src="app.js?v=202612041613"></script>
+  <script src="data/config.js?v=202612041625"></script>
+  <script src="data/dados.js?v=202612041625"></script>
+  <script src="vendor/qrcode.js?v=202612041625"></script>
+  <script src="pix.js?v=202612041625"></script>
+  <script src="app.js?v=202612041625"></script>
 </body>
 </html>

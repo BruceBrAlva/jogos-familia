@@ -338,14 +338,19 @@
 
     const linhas = PESSOAS.map(p => {
       const meus = jogos.filter(j => j.participantes.includes(p));
-      return { p, n: meus.length, div: meus.filter(j => j.participantes.length > 1).length,
-        parte: meus.reduce((s, j) => s + j.cota, 0), pagou: jogos.filter(j => j.conta === p).reduce((s, j) => s + j.preco, 0), saldo: saldo[p] };
+      // divididos = jogos com mais de uma pessoa (o "Dinheiro compartilhado" da planilha); só seus = o resto
+      const div = meus.filter(j => j.participantes.length > 1), so = meus.filter(j => j.participantes.length === 1);
+      const soma = l => l.reduce((s, j) => s + j.cota, 0);
+      return { p, n: meus.length, nDiv: div.length, vDiv: soma(div), nSo: so.length, vSo: soma(so),
+        parte: soma(meus), pagou: jogos.filter(j => j.conta === p).reduce((s, j) => s + j.preco, 0), saldo: saldo[p] };
     }).sort((a, b) => b.parte - a.parte);
     const maxParte = Math.max(...linhas.map(l => l.parte), 1);
     $('#tab-pessoas tbody').innerHTML = linhas.map(l => `
       <tr class="${l.p === eu ? 'destaque' : ''}" data-p="${esc(l.p)}">
         <td class="nome-jogo"><button class="link-pessoa" data-ver="${esc(l.p)}" title="Ver os jogos de ${esc(l.p)}"><span class="ponto" style="--c:${cor(l.p)}"></span>${esc(l.p)}</button></td>
-        <td class="num">${l.n}</td><td class="num">${l.div}</td>
+        <td class="num">${l.n}</td>
+        <td class="num">${R$(l.vDiv)}<span class="qtd-jogos">${l.nDiv} jogo${l.nDiv === 1 ? '' : 's'}</span></td>
+        <td class="num">${R$(l.vSo)}<span class="qtd-jogos">${l.nSo} jogo${l.nSo === 1 ? '' : 's'}</span></td>
         <td class="num"><div class="com-barra"><span>${R$(l.parte)}</span><span class="mini" style="--w:${(l.parte / maxParte * 100).toFixed(1)}%;--c:${cor(l.p)}"></span></div></td>
         <td class="num">${R$(l.pagou)}</td>
         <td class="num ${sinal(l.saldo)}">${l.saldo > 0.005 ? '+' : ''}${R$(l.saldo)}</td>

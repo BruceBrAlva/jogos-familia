@@ -64,6 +64,7 @@ select:focus, input:focus, button:focus-visible { outline: 2px solid var(--acent
 .card { background: var(--card); border: 1px solid var(--linha); border-radius: var(--raio); padding: 18px; margin-bottom: 18px; }
 .card-topo { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
 .dica { color: var(--fraco); font-size: .85rem; margin: 0; }
+.qtd-jogos { display: block; color: var(--fraco); font-size: .75rem; }
 
 .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; margin-bottom: 18px; }
 .kpi { background: var(--card); border: 1px solid var(--linha); border-radius: var(--raio); padding: 14px 16px; }
