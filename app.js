@@ -492,6 +492,8 @@
   const ehForce = r => r.tipo === 'FORCE PAY';
   const aprovou = r => (r.aprovacoes || []).includes(eu);
   const podeAprovar = r => !!eu && eu !== r.pedido && eu !== r.de && !aprovou(r);
+  // quem ainda pode aprovar/recusar (usado quando "Eu sou" está em "Todo mundo": o site pergunta na hora)
+  const quemPode = (r, acao) => PESSOAS.filter(p => p !== r.pedido && !(r.aprovacoes || []).includes(p) && (acao !== 'aprovar' || p !== r.de));
   const quandoBR = iso => { const d = new Date(iso); return `${dataBR(diaLocal(d)).slice(0, 5)} às ${d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}`; };
 
   function renderAcertos() {
@@ -546,6 +548,11 @@
   function acoesRecibo(r) {
     if (ehForce(r)) {
       const a = [];
+      if (!eu) {
+        if (quemPode(r, 'aprovar').length) a.push(`<button class="btn btn-ok" data-responder="aprovar" data-id="${esc(r.id)}">Aprovar</button>`);
+        a.push(`<button class="btn btn-perigo btn-peq" data-responder="recusar" data-id="${esc(r.id)}">Recusar</button>`);
+        return a.join('');
+      }
       if (podeAprovar(r)) a.push(`<button class="btn btn-ok" data-responder="aprovar" data-id="${esc(r.id)}">Aprovar</button>`);
       if (eu && eu !== r.pedido && !aprovou(r)) a.push(`<button class="btn btn-perigo btn-peq" data-responder="recusar" data-id="${esc(r.id)}">Recusar</button>`);
       if (eu === r.pedido) a.push(`<button class="btn-pix" data-responder="cancelar" data-id="${esc(r.id)}">Cancelar pedido</button>`);
@@ -565,7 +572,7 @@
       return `<div class="rec-status">
         <span class="sit sit-force">FORCE PAY · ${n} de ${APROVACOES_FORCE}</span>
         <span class="rec-txt">${esc(r.pedido)} pediu para marcar como pago <strong>sem comprovante</strong>: “${esc(r.motivo)}”.
-          ${n ? `Aprovado por ${esc(r.aprovacoes.join(' e '))}.` : ''} ${faltam === 1 ? 'Falta 1 aprovação' : `Faltam ${faltam} aprovações`} (não contam ${esc(r.pedido)}${r.pedido !== r.de ? ` nem ${esc(r.de)}` : ''}).${sua}${eu ? '' : ' Escolha seu nome em "Eu sou" para aprovar.'}</span>
+          ${n ? `Aprovado por ${esc(r.aprovacoes.join(' e '))}.` : ''} ${faltam === 1 ? 'Falta 1 aprovação' : `Faltam ${faltam} aprovações`} (não contam ${esc(r.pedido)}${r.pedido !== r.de ? ` nem ${esc(r.de)}` : ''}).${sua}</span>
         <span class="rec-acoes">${acoesRecibo(r)}</span>
       </div>`;
     }
@@ -861,14 +868,22 @@
     $('#perg-campo').hidden = acao !== 'recusar';
     $('#perg-motivo').placeholder = force ? 'Ex.: não foi pago em dinheiro' : 'Ex.: não caiu na conta, valor errado';
     $('#perg-motivo').value = '';
+    // "Eu sou" em "Todo mundo": pergunta quem está aprovando/recusando
+    const perguntar = force && !eu && (acao === 'aprovar' || acao === 'recusar');
+    const sel = $('#perg-quem');
+    $('#perg-quem-campo').hidden = !perguntar;
+    $('#perg-quem-rotulo').textContent = acao === 'aprovar' ? 'Quem está aprovando?' : 'Quem está recusando?';
+    sel.required = perguntar;
+    sel.innerHTML = '<option value="">Escolha seu nome…</option>' + (perguntar ? quemPode(r, acao) : []).map(p => `<option>${esc(p)}</option>`).join('');
     d._fn = () => {
-      const extra = acao === 'recusar' ? { motivo: $('#perg-motivo').value.trim() } : {};
+      const quem = perguntar ? sel.value : eu;
+      const extra = { ...(acao === 'recusar' ? { motivo: $('#perg-motivo').value.trim() } : {}), ...(perguntar ? { autor: quem } : {}) };
       const fechou = acao === 'aprovar' && n + 1 >= APROVACOES_FORCE;
       const msg = force
         ? { aprovar: fechou ? `Force pay aprovado: ${r.de} ficou como pago.` : `Aprovado. Falta ${APROVACOES_FORCE - n - 1} aprovação.`, recusar: 'Force pay recusado.', cancelar: 'Pedido cancelado.' }[acao]
         : { confirmar: `Confirmado. ${r.de} ficou como pago nos jogos.`, recusar: `Registrado: ${r.de} vai ver que não caiu.`, cancelar: 'Envio cancelado.' }[acao];
       salvar({ acao, id, ...extra }, () => {
-        if (acao === 'aprovar') { r.aprovacoes = [...(r.aprovacoes || []), eu]; if (!fechou) return; }
+        if (acao === 'aprovar') { r.aprovacoes = [...(r.aprovacoes || []), quem]; if (!fechou) return; }
         r.situacao = { confirmar: 'Confirmado', aprovar: 'Force pay aprovado', recusar: force ? 'Force pay recusado' : 'Não recebido', cancelar: 'Cancelado' }[acao];
         r.respondido = new Date().toISOString();
       }, msg);
