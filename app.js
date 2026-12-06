@@ -351,9 +351,9 @@
       // divididos = jogos com mais de uma pessoa (o "Dinheiro compartilhado" da planilha); só seus = o resto
       const div = meus.filter(j => j.participantes.length > 1), so = meus.filter(j => j.participantes.length === 1);
       const soma = l => l.reduce((s, j) => s + j.cota, 0);
-      // créditos (regra 7): cada jogo dividido que ficou na conta de outra pessoa = abriu mão = 1 crédito
-      const cred = div.filter(j => j.conta !== p).length;
-      return { p, n: meus.length, nDiv: div.length, vDiv: soma(div), nSo: so.length, vSo: soma(so), cred, naConta: div.length - cred,
+      // créditos: cada jogo dividido que está na conta da própria pessoa = 1 crédito
+      const cred = div.filter(j => j.conta === p).length;
+      return { p, n: meus.length, nDiv: div.length, vDiv: soma(div), nSo: so.length, vSo: soma(so), cred,
         parte: soma(meus), pagou: jogos.filter(j => j.conta === p).reduce((s, j) => s + j.preco, 0), saldo: saldo[p] };
     }).sort((a, b) => b.parte - a.parte);
     const maxParte = Math.max(...linhas.map(l => l.parte), 1);
@@ -365,7 +365,7 @@
         <td class="num">${R$(l.vSo)}<span class="qtd-jogos">${l.nSo} jogo${l.nSo === 1 ? '' : 's'}</span></td>
         <td class="num"><div class="com-barra"><span>${R$(l.parte)}</span><span class="mini" style="--w:${(l.parte / maxParte * 100).toFixed(1)}%;--c:${cor(l.p)}"></span></div></td>
         <td class="num">${R$(l.pagou)}</td>
-        <td class="num"><strong class="creditos">${l.cred}</strong><span class="qtd-jogos">${l.naConta} na sua conta</span></td>
+        <td class="num"><strong class="creditos">${l.cred}</strong><span class="qtd-jogos">de ${l.nDiv} dividido${l.nDiv === 1 ? '' : 's'}</span></td>
         <td class="num ${sinal(l.saldo)}">${l.saldo > 0.005 ? '+' : ''}${R$(l.saldo)}</td>
       </tr>`).join('');
 

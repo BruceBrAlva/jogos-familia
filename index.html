@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Jogos da Família</title>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎮</text></svg>">
-  <link rel="stylesheet" href="styles.css?v=202612061842">
+  <link rel="stylesheet" href="styles.css?v=202612061938">
 </head>
 <body>
   <header class="topo">
@@ -42,7 +42,7 @@
       <div class="card">
         <div class="card-topo">
           <h2>Por pessoa</h2>
-          <p class="dica"><strong>Sua parte = Divididos + Só seus.</strong> "Divididos" é a sua cota nos jogos que mais de uma pessoa comprou (é o "Dinheiro compartilhado" da planilha). "Só seus" são os jogos que só você comprou. "Créditos" são os pontos da regra 7: cada jogo dividido que ficou na conta de outra pessoa vale 1 crédito (a pessoa abriu mão dele). "Saldo" conta só o que ainda não foi pago.</p>
+          <p class="dica"><strong>Sua parte = Divididos + Só seus.</strong> "Divididos" é a sua cota nos jogos que mais de uma pessoa comprou (é o "Dinheiro compartilhado" da planilha). "Só seus" são os jogos que só você comprou. "Créditos": cada jogo dividido que está na sua conta vale 1 crédito. "Saldo" conta só o que ainda não foi pago.</p>
         </div>
         <div class="tabela-wrap">
           <table class="tabela" id="tab-pessoas">
@@ -52,7 +52,7 @@
               <th class="num" title="Jogos que só você comprou (preço inteiro)">Só seus</th>
               <th class="num" title="Divididos + Só seus (a &quot;Contribuição Total&quot; da planilha)">Sua parte</th>
               <th class="num">Pagou na conta</th>
-              <th class="num" title="Regra 7: cada jogo dividido que ficou na conta de outra pessoa vale 1 crédito. Embaixo: quantos jogos divididos estão na conta da própria pessoa.">Créditos</th>
+              <th class="num" title="Cada jogo dividido que está na conta da pessoa vale 1 crédito. Embaixo: de quantos jogos divididos ela participa no total.">Créditos</th>
               <th class="num">Saldo em aberto</th>
             </tr></thead>
             <tbody></tbody>
@@ -222,7 +222,7 @@
           <ol class="regra-lista">
             <li><span class="n">7.1</span><p>Cada vez que alguém abre mão de um jogo (deixa ficar na conta de outro), <strong>ganha 1 ponto</strong>.</p></li>
             <li><span class="n">7.2</span><p>Na próxima disputa, quem tem pontos acumulados pode usá-los para <strong>garantir que o jogo fique na sua conta</strong>.</p></li>
-            <li><span class="n">7.3</span><p>No site, os créditos de cada um aparecem no <a href="#resumo">Resumo</a> (tabela Por pessoa): <strong>cada jogo dividido que ficou na conta de outra pessoa conta 1 crédito</strong>.</p></li>
+            <li><span class="n">7.3</span><p>No site, os créditos de cada um aparecem no <a href="#resumo">Resumo</a> (tabela Por pessoa): <strong>cada jogo dividido que está na sua conta conta 1 crédito</strong>.</p></li>
           </ol>
         </article>
       </div>
@@ -417,10 +417,10 @@
   <div id="toast" class="toast" role="status" aria-live="polite"><span id="toast-msg"></span><button id="toast-acao" class="toast-acao" hidden></button></div>
 
   <!-- ?v= muda a cada publicação (node scripts/versao.js) para o navegador não misturar arquivo novo com antigo -->
-  <script src="data/config.js?v=202612061842"></script>
-  <script src="data/dados.js?v=202612061842"></script>
-  <script src="vendor/qrcode.js?v=202612061842"></script>
-  <script src="pix.js?v=202612061842"></script>
-  <script src="app.js?v=202612061842"></script>
+  <script src="data/config.js?v=202612061938"></script>
+  <script src="data/dados.js?v=202612061938"></script>
+  <script src="vendor/qrcode.js?v=202612061938"></script>
+  <script src="pix.js?v=202612061938"></script>
+  <script src="app.js?v=202612061938"></script>
 </body>
 </html>

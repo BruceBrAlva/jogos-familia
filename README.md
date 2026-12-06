@@ -12,7 +12,7 @@ Site: https://brucebralva.github.io/jogos-familia/
 
 - **Resumo**: total gasto, quanto cada um gastou (a sua parte), quanto pagou na própria conta e o saldo em aberto.
   - **Sua parte = Divididos + Só seus.** *Divididos* é a cota da pessoa nos jogos com mais de uma pessoa (o mesmo valor do "Dinheiro compartilhado" na aba Jogos da planilha); *Só seus* são os jogos que só ela comprou. *Sua parte* é a "Contribuição Total" da planilha.
-  - **Créditos** são os pontos da regra 7 (sistema de pontos): cada jogo dividido que ficou na conta de **outra** pessoa vale 1 crédito para quem entrou na divisão (ela abriu mão do jogo). Embaixo aparece quantos jogos divididos estão na conta da própria pessoa. A conta é feita sozinha a partir da aba Jogos; o site não registra o uso de pontos numa disputa.
+  - **Créditos** (regra 7.3): cada jogo dividido que está na conta da pessoa vale 1 crédito. Embaixo aparece de quantos jogos divididos ela participa no total. A conta é feita sozinha a partir da aba Jogos; o site não registra o uso de pontos numa disputa.
   - Clicar no nome de uma pessoa abre a aba Jogos filtrada por ela.
   - O gráfico **Gasto por mês** mostra a parte de cada pessoa em cores. Passar o mouse numa barra mostra o detalhe do mês; passar o mouse (ou clicar) num nome da legenda destaca a pessoa e mostra o total dela.
   - O quadro **Em aberto** leva direto para os acertos.
